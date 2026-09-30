@@ -1,19 +1,18 @@
-using Invernadero.Web.Configuracion;
-using Microsoft.AspNetCore.Mvc.Testing;
+﻿using Invernadero.Web.Configuracion;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace Invernadero.Tests;
 
 /// <summary>
-/// Pruebas de humo de la Fase 0: la aplicación arranca, responde en español
-/// y lee la configuración de appsettings.json.
+/// Pruebas de humo de la Fase 0: la aplicaciÃ³n arranca, responde en espaÃ±ol
+/// y lee la configuraciÃ³n de appsettings.json.
 /// </summary>
-public class HumoTests : IClassFixture<WebApplicationFactory<Program>>
+public class HumoTests : IClassFixture<FabricaWebPruebas>
 {
-    private readonly WebApplicationFactory<Program> _fabrica;
+    private readonly FabricaWebPruebas _fabrica;
 
-    public HumoTests(WebApplicationFactory<Program> fabrica)
+    public HumoTests(FabricaWebPruebas fabrica)
     {
         _fabrica = fabrica;
     }
