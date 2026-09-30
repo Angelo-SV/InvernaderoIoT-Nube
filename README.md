@@ -4,7 +4,7 @@ Proyecto final del curso SC-935 Ingeniería del Software (Universidad Fidélitas
 Sistema web que monitorea y controla un invernadero de 3 zonas mediante MQTT, con dispositivos simulados
 (ESP32 en Wokwi para la Zona 1 y un simulador de consola para las zonas 2 y 3).
 
-> Estado: **Fase 0 — esqueleto**. Ver `docs/PLAN_DE_FASES.md` y la sección "Estado" de `CLAUDE.md`.
+> Estado: **Fase 1 — datos, ingesta MQTT, simulador y firmware**. Ver `docs/PLAN_DE_FASES.md` y la sección "Estado" de `CLAUDE.md`.
 
 ## Requisitos
 
@@ -28,6 +28,36 @@ dotnet run --project src/Invernadero.Simulador    # levantar el simulador (zonas
 
 Para usar HTTPS (`--launch-profile https`), confíe primero en el certificado de desarrollo:
 `dotnet dev-certs https --trust`.
+
+**Base de datos:** al arrancar, la web crea o actualiza sola el archivo `src/Invernadero.Web/invernadero.db`
+(SQLite) y carga los datos iniciales (3 zonas, 3 perfiles, 2 usuarios). Para empezar desde cero, detenga la web
+y borre `invernadero.db`, `invernadero.db-shm` e `invernadero.db-wal`.
+
+**Página de diagnóstico (temporal, solo desarrollo):** http://localhost:5209/Diagnostico muestra la conexión al
+broker, el estado de cada zona y las últimas 20 lecturas.
+
+### Simulador (zonas 2 y 3)
+
+Publica una lectura por dispositivo cada 5 s y responde a los comandos. Teclas:
+
+| Tecla | Acción |
+|---|---|
+| `2` / `3` | Seleccionar sim-zona2 / sim-zona3 |
+| `C` | Calor extremo: +12 °C durante 2 minutos |
+| `S` | Sequía: el suelo baja 3 puntos por tick hasta 15 % |
+| `D` | Desconectar / reconectar (deja de publicar) |
+| `F` | Fallo de confirmación (ignora los comandos) |
+| `N` | Volver a normal |
+| `Q` | Salir |
+
+### ESP32 en Wokwi (zona 1)
+
+Ver `firmware/esp32-zona1/README.md`.
+
+### Herramienta opcional para pruebas: MQTT Explorer
+
+[MQTT Explorer](https://mqtt-explorer.com) (gratuito) permite ver los mensajes y publicar a mano.
+Conéctese a `broker.hivemq.com`, puerto `1883`, y revise el tema `fidelitas-sc935-invernadero/#`.
 
 ## Usuarios de desarrollo
 

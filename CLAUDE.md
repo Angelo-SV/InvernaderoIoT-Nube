@@ -128,7 +128,7 @@ Prefijo de topics por defecto: `fidelitas-sc935-invernadero` (configurable; debe
 > Actualizar al cerrar cada fase.
 
 - [x] Fase 0 — Esqueleto de la solución
-- [ ] Fase 1 — Datos + ingesta MQTT + simulador + firmware
+- [x] Fase 1 — Datos + ingesta MQTT + simulador + firmware *(verificado automáticamente: lecturas del simulador, JSON inválido, comando → estado. Pendiente que el equipo verifique en Wokwi y con corte de internet.)*
 - [ ] Fase 2 — Autenticación, usuarios, zonas y perfiles
 - [ ] Fase 3 — Panel en tiempo real y detalle de zona
 - [ ] Fase 4 — Control manual, modos y motor de reglas
@@ -147,4 +147,5 @@ Prefijo de topics por defecto: `fidelitas-sc935-invernadero` (configurable; debe
 - **D7** — Una zona en `SinDatos` no genera alerta, pero sus controles se deshabilitan igual que en `Desconectada`.
 - **D8** — El hub SignalR no expone métodos; las acciones van por POST con antiforgery.
 - Las clases de opciones viven en `src/Invernadero.Web/Configuracion/`.
+- **Fase 1:** la `FechaUtc` de una lectura es la hora de recepción en el servidor; las migraciones se aplican solas al arrancar; mientras no existan comandos propios (Fase 4), un `PeriodoRiego` abierto por un estado tiene origen `Manual`; `EstadoZonasCache` solo tiene los campos de la Fase 1 (los de comandos pendientes llegan en la Fase 4); `HoraCostaRica` (Servicios) convierte UTC a hora local para la UI.
 - Versiones fijadas: MQTTnet 5.2.0.1603, EF Core 10.0.12, Mvc.Testing 10.0.12, TimeProvider.Testing 10.10.0, xUnit 2.9.3.
