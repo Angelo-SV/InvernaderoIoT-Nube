@@ -1,12 +1,16 @@
+using Invernadero.Web.Mqtt;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Invernadero.Tests;
 
 /// <summary>
 /// Levanta la aplicación web para pruebas de integración:
-/// usa una base de datos SQLite temporal (se borra al terminar).
+/// usa una base de datos SQLite temporal (se borra al terminar) y
+/// no se conecta al broker MQTT, para no depender de internet.
 /// </summary>
 public class FabricaWebPruebas : WebApplicationFactory<Program>
 {
@@ -16,6 +20,13 @@ public class FabricaWebPruebas : WebApplicationFactory<Program>
     {
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Invernadero", $"Data Source={_rutaBd}");
+
+        builder.ConfigureServices(servicios =>
+        {
+            var ingesta = servicios.Single(d =>
+                d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(IngestaMqttService));
+            servicios.Remove(ingesta);
+        });
     }
 
     protected override void Dispose(bool disposing)

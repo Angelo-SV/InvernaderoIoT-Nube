@@ -1,3 +1,4 @@
+using Invernadero.Web.Servicios;
 using Microsoft.EntityFrameworkCore;
 
 namespace Invernadero.Web.Datos;
@@ -21,5 +22,9 @@ public static class InicializadorBaseDatos
 
         // 3. Datos de ejemplo si la BD está vacía.
         await DatosIniciales.SembrarAsync(db, reloj, ct);
+
+        // 4. Carga en memoria el estado de las zonas activas.
+        var cache = scope.ServiceProvider.GetRequiredService<EstadoZonasCache>();
+        await cache.InicializarAsync(db, ct);
     }
 }
