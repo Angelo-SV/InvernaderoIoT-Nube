@@ -1,0 +1,150 @@
+# CLAUDE.md — Invernadero Inteligente con IoT
+
+Contexto permanente del proyecto para Claude Code. Léelo completo al iniciar cada sesión.
+
+## 1. Qué es este proyecto
+
+Proyecto final universitario (Universidad Fidélitas, curso SC-935 Ingeniería del Software, tema "Desarrollo de Aplicaciones con IoT").
+Es un **sistema web que monitorea y controla un invernadero pequeño con 3 zonas de cultivo**.
+
+- Cada zona tiene 4 sensores (temperatura, humedad del aire, humedad del suelo, luz) y 3 actuadores (riego, ventilación, iluminación).
+- El sistema recibe lecturas por **MQTT**, las valida y guarda, evalúa **reglas automáticas**, envía **comandos** a los dispositivos, genera **alertas** y muestra todo **en tiempo real** en el navegador.
+- Los dispositivos son **simulados**: la Zona 1 es un ESP32 en **Wokwi** (simulador en línea). Las zonas 2 y 3 las alimenta un **simulador de consola en C#**.
+- Hay 2 roles humanos (**Administrador** y **Operador**) y el **Sistema** actúa como actor automático.
+
+**Restricciones que mandan sobre todo lo demás:**
+- Plazo total de ~11 semanas. **El sistema debe quedar completo y funcionando.** Ante la duda, elige la solución más simple que cumpla el requerimiento.
+- **Diseño minimalista**: 7 pantallas, Bootstrap 5 con ajustes mínimos, sin animaciones ni librerías de UI adicionales.
+- La persona que supervisa el código **no es programadora experta**. El código debe ser claro, comentado donde la lógica no sea obvia, y cada fase debe dejar el sistema compilando, con pruebas pasando y ejecutable.
+- Todo corre **localmente en Windows 10/11**. No usar Docker, ni servicios en la nube, salvo el broker MQTT público.
+
+## 2. Documentos de referencia (leer antes de implementar)
+
+| Archivo | Contenido |
+|---|---|
+| `docs/REQUERIMIENTOS.md` | **Fuente de verdad funcional**: RF, RNF, reglas de negocio (RN) e historias de usuario (HU) con criterios de aceptación. Los IDs de esos documentos son oficiales. |
+| `docs/ESPECIFICACION_TECNICA.md` | Arquitectura, temas y mensajes MQTT, modelo de datos, servicios, pantallas, firmware y simulador. |
+| `docs/PLAN_DE_FASES.md` | Orden de implementación por fases, con entregables y criterios de "terminado". |
+
+Cuando implementes algo, **cita los IDs** (RF-xx, RN-xx, HU-xx) en los mensajes de commit y en comentarios de las clases clave. Si un requerimiento es ambiguo o contradice otro, **pregunta antes de inventar** y propone una opción concreta.
+
+## 3. Stack (versiones fijas)
+
+| Capa | Tecnología |
+|---|---|
+| Runtime | **.NET 10 (LTS)**, C# |
+| Web | **ASP.NET Core Razor Pages** (sin MVC controllers ni SPA) |
+| Tiempo real | **SignalR** (hub único) + cliente JS `@microsoft/signalr` |
+| Segundo plano | `BackgroundService` / hosted services |
+| MQTT | **MQTTnet 5.x**. Ojo: en v5 **no existe ManagedMqttClient**; la reconexión se implementa manualmente. La fábrica es `MqttClientFactory` (verifica la API contra la versión instalada antes de escribir código). |
+| Datos | **EF Core 10 + SQLite** (`Microsoft.EntityFrameworkCore.Sqlite`), migraciones con `dotnet ef` |
+| Autenticación | **Cookie authentication** + autorización por roles con claims. **No** usar ASP.NET Core Identity. Contraseñas con `PasswordHasher<Usuario>`. |
+| UI | Bootstrap 5 (incluido en la plantilla) + Bootstrap Icons + **Chart.js 4** |
+| Pruebas | **xUnit** + `Microsoft.AspNetCore.Mvc.Testing` + `Microsoft.EntityFrameworkCore.Sqlite` (en memoria) + `Microsoft.Extensions.TimeProvider.Testing` |
+| Firmware | C++ Arduino para ESP32 en Wokwi: `PubSubClient`, `ArduinoJson`, `DHTesp` |
+| Broker | `broker.hivemq.com:1883` (público, sin TLS), configurable |
+
+No agregues paquetes NuGet ni librerías JS fuera de esta lista sin preguntar primero.
+
+## 4. Estructura de la solución
+
+```
+InvernaderoIoT/
+├── CLAUDE.md
+├── InvernaderoIoT.sln
+├── docs/                              → requerimientos, especificación, plan
+├── src/
+│   ├── Invernadero.Web/               → app principal (ASP.NET Core Razor Pages)
+│   │   ├── Pages/                     → pantallas (.cshtml + PageModel)
+│   │   ├── Hubs/                      → InvernaderoHub (SignalR)
+│   │   ├── Servicios/                 → lógica de negocio y servicios en segundo plano
+│   │   ├── Datos/                     → InvernaderoDbContext, configuraciones, migraciones, DatosIniciales
+│   │   ├── Dominio/                   → entidades y enums
+│   │   ├── Mqtt/                      → mensajes (DTO), cliente, topics
+│   │   └── wwwroot/js/                → panel.js, zona.js (SignalR + Chart.js)
+│   ├── Invernadero.Compartido/        → DTOs de mensajes MQTT y constantes de topics (usados por Web y Simulador)
+│   └── Invernadero.Simulador/         → consola que simula las zonas 2 y 3
+├── tests/
+│   └── Invernadero.Tests/             → xUnit
+└── firmware/
+    └── esp32-zona1/                   → sketch.ino, diagram.json, libraries.txt (para pegar en Wokwi)
+```
+
+## 5. Convenciones de código
+
+- **Idioma**: la interfaz, los mensajes al usuario, los nombres de dominio y los comentarios van en **español**. Se conservan en inglés las piezas propias del framework (`DbContext`, `Hub`, `BackgroundService`, `PageModel`, `OnGet`, etc.).
+  - Ejemplos: `Zona`, `PerfilCultivo`, `Lectura`, `Alerta`, `EventoSistema`, `MotorReglas`, `ServicioAlertas`, `IngestaMqttService`.
+- Sin tildes ni ñ en identificadores de código (`Configuracion`, `Anio`). Sí en textos de la UI.
+- `nullable` habilitado; sin advertencias en compilación (tratar advertencias como errores en `Invernadero.Web` y `Invernadero.Compartido`).
+- Async de punta a punta (`async/await`, `CancellationToken` en servicios de fondo).
+- Inyección de dependencias estándar. **Los servicios en segundo plano (singleton) crean un scope** con `IServiceScopeFactory` para usar el `DbContext`; nunca inyectes el `DbContext` directamente en un singleton.
+- La lógica de reglas y de alertas va en **clases puras** (sin EF, sin MQTT, sin reloj del sistema) que reciben datos y devuelven decisiones, para poder probarlas con xUnit. El tiempo se obtiene con `TimeProvider` (inyectado) para poder simularlo en pruebas.
+- **Fechas**: se guardan en **UTC** como `DateTime` (Kind=Utc). **No uses `DateTimeOffset` en entidades** (SQLite no ordena bien ese tipo con EF Core). Se muestran en hora de Costa Rica: `TimeZoneInfo.FindSystemTimeZoneById("America/Costa_Rica")` con respaldo a `"Central America Standard Time"` (RNF-19).
+- Configuración en `appsettings.json` (secciones `Mqtt`, `Reglas`, `Invernadero`). Nada de valores mágicos en el código.
+- Logs con `ILogger` en español, con niveles adecuados (lecturas inválidas = `Warning`).
+
+## 6. Seguridad (obligatorio, RNF-09 a RNF-13)
+
+- Todas las páginas requieren autenticación salvo `/Login` (política de autorización global + `[AllowAnonymous]` en Login).
+- Autorización por rol **en el servidor** (`[Authorize(Roles = "Administrador")]` o convenciones de carpeta), además de ocultar botones.
+- Antiforgery activo en todos los formularios y en los handlers POST. Las llamadas del hub SignalR que ejecutan acciones validan el rol en el servidor.
+- Solo EF Core / LINQ para consultas; nada de SQL concatenado.
+- Mensaje genérico en login fallido ("Correo o contraseña incorrectos").
+
+## 7. Comandos habituales
+
+```bash
+dotnet build                                          # compilar toda la solución
+dotnet test                                           # ejecutar pruebas
+dotnet run --project src/Invernadero.Web              # levantar la app web
+dotnet run --project src/Invernadero.Simulador        # levantar el simulador (zonas 2 y 3)
+dotnet ef migrations add <Nombre> --project src/Invernadero.Web
+dotnet ef database update --project src/Invernadero.Web
+```
+
+Si `dotnet ef` no está instalado: `dotnet tool install --global dotnet-ef`.
+
+## 8. Forma de trabajar (reglas para Claude Code)
+
+1. **Antes de cada fase**: lee `docs/PLAN_DE_FASES.md`, resume lo que vas a hacer y espera confirmación si el cambio toca más de ~10 archivos.
+2. **Después de cada cambio significativo**: ejecuta `dotnet build` y `dotnet test`. No declares una tarea terminada si hay errores o pruebas fallando.
+3. Trabaja en **pasos pequeños y verificables**. Un commit por funcionalidad, con mensaje en español que cite los IDs: `feat(M6): motor de reglas de riego (RF-33, RN-07)`.
+4. No cambies alcance: si algo no está en `docs/REQUERIMIENTOS.md`, **no lo agregues** sin preguntar. Si detectas que falta algo necesario, propónlo.
+5. Al terminar una fase, actualiza la sección "Estado" de este archivo y explica en lenguaje sencillo **cómo probar** lo construido (pasos concretos: qué ejecutar, qué abrir, qué mover en Wokwi, qué se debería ver).
+6. Si una librería no se comporta como esperas, revisa la versión instalada y su API real antes de reintentar. No adivines firmas de métodos.
+7. Mantén el código apto para explicarse en una exposición de 15 minutos: prefiere claridad sobre trucos.
+
+## 9. Datos de desarrollo
+
+Usuarios semilla (solo desarrollo; mostrarlos en el README):
+- `admin@invernadero.local` / `Admin123!` — Administrador
+- `operador@invernadero.local` / `Operador123!` — Operador
+
+Dispositivos: `esp32-zona1` (Wokwi), `sim-zona2`, `sim-zona3` (simulador).
+Prefijo de topics por defecto: `fidelitas-sc935-invernadero` (configurable; debe ser único porque el broker es público).
+
+## 10. Estado del proyecto
+
+> Actualizar al cerrar cada fase.
+
+- [x] Fase 0 — Esqueleto de la solución
+- [ ] Fase 1 — Datos + ingesta MQTT + simulador + firmware
+- [ ] Fase 2 — Autenticación, usuarios, zonas y perfiles
+- [ ] Fase 3 — Panel en tiempo real y detalle de zona
+- [ ] Fase 4 — Control manual, modos y motor de reglas
+- [ ] Fase 5 — Alertas
+- [ ] Fase 6 — Reportes, CSV, consumo de agua y riego programado
+- [ ] Fase 7 — Endurecimiento, pruebas finales y README
+
+### Decisiones tomadas (aprobadas al iniciar la Fase 0)
+
+- **D1** — Se agregó `Microsoft.EntityFrameworkCore.Design` (necesario para `dotnet ef`).
+- **D2** — Bootstrap Icons 1.13.1, Chart.js 4.5.1 y `@microsoft/signalr` 10.0.11 están copiados en `wwwroot/lib/` (sin npm, libman ni CDN).
+- **D3** — La rama principal es `main`.
+- **D4** — La solución usa el formato `.sln` (`dotnet new sln --format sln`).
+- **D5** — El simulador lee su `appsettings.json` con `System.Text.Json` (sin paquetes de configuración).
+- **D6** — El ESP32 (PubSubClient) publica `estado` con QoS 0; web y simulador usan QoS 1.
+- **D7** — Una zona en `SinDatos` no genera alerta, pero sus controles se deshabilitan igual que en `Desconectada`.
+- **D8** — El hub SignalR no expone métodos; las acciones van por POST con antiforgery.
+- Las clases de opciones viven en `src/Invernadero.Web/Configuracion/`.
+- Versiones fijadas: MQTTnet 5.2.0.1603, EF Core 10.0.12, Mvc.Testing 10.0.12, TimeProvider.Testing 10.10.0, xUnit 2.9.3.

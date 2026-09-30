@@ -1,0 +1,61 @@
+# Invernadero Inteligente con IoT
+
+Proyecto final del curso SC-935 Ingeniería del Software (Universidad Fidélitas).
+Sistema web que monitorea y controla un invernadero de 3 zonas mediante MQTT, con dispositivos simulados
+(ESP32 en Wokwi para la Zona 1 y un simulador de consola para las zonas 2 y 3).
+
+> Estado: **Fase 0 — esqueleto**. Ver `docs/PLAN_DE_FASES.md` y la sección "Estado" de `CLAUDE.md`.
+
+## Requisitos
+
+- Windows 10/11
+- [.NET SDK 10](https://dotnet.microsoft.com/download) (el archivo `global.json` fija la versión 10.0.x)
+- Herramienta de migraciones de EF Core:
+  ```bash
+  dotnet tool install --global dotnet-ef     # si no la tiene
+  dotnet tool update --global dotnet-ef      # si tiene una versión anterior a la 10
+  ```
+- Conexión a internet (para el broker MQTT público `broker.hivemq.com`)
+
+## Cómo ejecutar
+
+```bash
+dotnet build                                      # compilar toda la solución
+dotnet test                                       # ejecutar las pruebas
+dotnet run --project src/Invernadero.Web          # levantar la app web → http://localhost:5209
+dotnet run --project src/Invernadero.Simulador    # levantar el simulador (zonas 2 y 3)
+```
+
+Para usar HTTPS (`--launch-profile https`), confíe primero en el certificado de desarrollo:
+`dotnet dev-certs https --trust`.
+
+## Usuarios de desarrollo
+
+Se crean automáticamente a partir de la Fase 2 (solo para desarrollo):
+
+| Correo | Contraseña | Rol |
+|---|---|---|
+| `admin@invernadero.local` | `Admin123!` | Administrador |
+| `operador@invernadero.local` | `Operador123!` | Operador |
+
+## Estructura
+
+```
+src/Invernadero.Web/          App principal (Razor Pages, SignalR, servicios de fondo, EF Core + SQLite)
+src/Invernadero.Compartido/   DTOs de mensajes MQTT y topics (compartidos por Web y Simulador)
+src/Invernadero.Simulador/    Consola que simula las zonas 2 y 3
+tests/Invernadero.Tests/      Pruebas xUnit
+firmware/esp32-zona1/         Sketch del ESP32 para Wokwi (Fase 1)
+docs/                         Requerimientos, especificación técnica y plan de fases
+```
+
+## Broker MQTT
+
+Por defecto se usa `broker.hivemq.com:1883` con el prefijo `fidelitas-sc935-invernadero`.
+Si el broker no responde, se puede cambiar `Mqtt:Host` en `src/Invernadero.Web/appsettings.json`
+(y en el simulador y el firmware) por otro broker público, por ejemplo `test.mosquitto.org`.
+
+## Librerías de terceros incluidas
+
+En `src/Invernadero.Web/wwwroot/lib/` (copiadas localmente, sin CDN): Bootstrap 5, jQuery y jQuery Validation
+(plantilla de ASP.NET Core), Bootstrap Icons 1.13.1, Chart.js 4.5.1 y el cliente `@microsoft/signalr` 10.0.11.

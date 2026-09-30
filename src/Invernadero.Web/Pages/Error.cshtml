@@ -1,0 +1,17 @@
+@page
+@model ErrorModel
+@{
+    ViewData["Title"] = "Error";
+}
+
+<h1 class="h3 text-danger">
+    <i class="bi bi-x-octagon" aria-hidden="true"></i> Ocurrió un error
+</h1>
+<p>No se pudo procesar la solicitud. Intente de nuevo; si el problema continúa, avise al administrador.</p>
+
+@if (Model.ShowRequestId)
+{
+    <p>
+        <strong>Identificador de la solicitud:</strong> <code>@Model.RequestId</code>
+    </p>
+}
