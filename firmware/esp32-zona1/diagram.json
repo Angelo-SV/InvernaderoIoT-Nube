@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "author": "Invernadero Inteligente con IoT - SC-935",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-dht22", "id": "dht", "top": -124.5, "left": -130.2, "attrs": { "temperature": "26", "humidity": "68" } },
+    { "type": "wokwi-potentiometer", "id": "suelo", "top": -126.1, "left": -18.2, "attrs": {} },
+    { "type": "wokwi-photoresistor-sensor", "id": "ldr", "top": 214.4, "left": -242.4, "attrs": {} },
+    { "type": "wokwi-relay-module", "id": "rele_riego", "top": -115.2, "left": 192, "attrs": {} },
+    { "type": "wokwi-relay-module", "id": "rele_vent", "top": -19.2, "left": 192, "attrs": {} },
+    { "type": "wokwi-led", "id": "led_riego", "top": -150, "left": 380, "attrs": { "color": "blue", "label": "Riego" } },
+    { "type": "wokwi-led", "id": "led_vent", "top": -54, "left": 380, "attrs": { "color": "green", "label": "Ventilación" } },
+    { "type": "wokwi-led", "id": "led_luz", "top": 106, "left": 380, "attrs": { "color": "yellow", "label": "Iluminación" } },
+    { "type": "wokwi-resistor", "id": "r_riego", "top": -91, "left": 440, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r_vent", "top": 5, "left": 440, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r_luz", "top": 165, "left": 440, "rotate": 90, "attrs": { "value": "220" } }
+  ],
+  "connections": [
+    [ "esp:TX0", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX0", "$serialMonitor:TX", "", [] ],
+
+    [ "dht:VCC", "esp:3V3", "red", [] ],
+    [ "dht:GND", "esp:GND.1", "black", [] ],
+    [ "dht:SDA", "esp:D15", "green", [] ],
+
+    [ "suelo:VCC", "esp:3V3", "red", [] ],
+    [ "suelo:GND", "esp:GND.1", "black", [] ],
+    [ "suelo:SIG", "esp:D34", "orange", [] ],
+
+    [ "ldr:VCC", "esp:3V3", "red", [] ],
+    [ "ldr:GND", "esp:GND.1", "black", [] ],
+    [ "ldr:AO", "esp:D35", "purple", [] ],
+
+    [ "rele_riego:VCC", "esp:VIN", "red", [] ],
+    [ "rele_riego:GND", "esp:GND.2", "black", [] ],
+    [ "rele_riego:IN", "esp:D26", "blue", [] ],
+    [ "rele_riego:COM", "esp:3V3", "red", [] ],
+    [ "rele_riego:NO", "led_riego:A", "blue", [] ],
+    [ "led_riego:C", "r_riego:1", "black", [] ],
+    [ "r_riego:2", "esp:GND.2", "black", [] ],
+
+    [ "rele_vent:VCC", "esp:VIN", "red", [] ],
+    [ "rele_vent:GND", "esp:GND.2", "black", [] ],
+    [ "rele_vent:IN", "esp:D27", "green", [] ],
+    [ "rele_vent:COM", "esp:3V3", "red", [] ],
+    [ "rele_vent:NO", "led_vent:A", "green", [] ],
+    [ "led_vent:C", "r_vent:1", "black", [] ],
+    [ "r_vent:2", "esp:GND.2", "black", [] ],
+
+    [ "esp:D25", "led_luz:A", "gold", [] ],
+    [ "led_luz:C", "r_luz:1", "black", [] ],
+    [ "r_luz:2", "esp:GND.2", "black", [] ]
+  ],
+  "dependencies": {}
+}
