@@ -31,6 +31,18 @@ public class HumoTests : IClassFixture<FabricaWebPruebas>
     }
 
     [Fact]
+    public async Task PaginaDiagnostico_MuestraLasZonasIniciales_Fase1()
+    {
+        var cliente = _fabrica.CreateClient();
+
+        var html = await cliente.GetStringAsync("/Diagnostico");
+
+        Assert.Contains("esp32-zona1", html);
+        Assert.Contains("sim-zona2", html);
+        Assert.Contains("sim-zona3", html);
+    }
+
+    [Fact]
     public void Configuracion_SeLeeDeAppsettings_Fase0()
     {
         var reglas = _fabrica.Services.GetRequiredService<IOptions<OpcionesReglas>>().Value;

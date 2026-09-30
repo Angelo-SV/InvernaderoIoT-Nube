@@ -1,0 +1,37 @@
+using Invernadero.Web.Configuracion;
+using Microsoft.Extensions.Options;
+
+namespace Invernadero.Web.Servicios;
+
+/// <summary>
+/// Convierte fechas UTC a hora de Costa Rica para mostrarlas (RNF-19).
+/// Usa el nombre IANA ("America/Costa_Rica") y, si el sistema no lo reconoce,
+/// el nombre de Windows ("Central America Standard Time").
+/// </summary>
+public class HoraCostaRica
+{
+    private readonly TimeZoneInfo _zona;
+
+    public HoraCostaRica(IOptions<OpcionesInvernadero> opciones)
+    {
+        _zona = BuscarZona(opciones.Value.ZonaHoraria, opciones.Value.ZonaHorariaWindows);
+    }
+
+    public DateTime DesdeUtc(DateTime fechaUtc) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(fechaUtc, DateTimeKind.Utc), _zona);
+
+    /// <summary>Formato corto para la interfaz, por ejemplo "29/09/2026 14:05:10".</summary>
+    public string Formatear(DateTime fechaUtc) => DesdeUtc(fechaUtc).ToString("dd/MM/yyyy HH:mm:ss");
+
+    private static TimeZoneInfo BuscarZona(string nombreIana, string nombreWindows)
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(nombreIana);
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(nombreWindows);
+        }
+    }
+}

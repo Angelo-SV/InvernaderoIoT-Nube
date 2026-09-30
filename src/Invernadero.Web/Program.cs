@@ -20,6 +20,9 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDbContext<InvernaderoDbContext>(opciones =>
     opciones.UseSqlite(builder.Configuration.GetConnectionString("Invernadero")));
 
+// Conversión de fechas UTC a hora de Costa Rica para la interfaz (RNF-19).
+builder.Services.AddSingleton<HoraCostaRica>();
+
 // Estado vivo de las zonas en memoria (§5.1).
 builder.Services.AddSingleton<EstadoZonasCache>();
 
