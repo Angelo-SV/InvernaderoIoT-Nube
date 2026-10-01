@@ -184,18 +184,37 @@ public class EstadoZonasCache
         return _zonaPorDispositivo.TryGetValue(dispositivoId, out var zonaId) ? zonaId : null;
     }
 
-    /// <summary>Guarda la última lectura. La zona queda En línea.</summary>
-    public void RegistrarLectura(int zonaId, LecturaActual lectura)
+    /// <summary>
+    /// Guarda la última lectura. La zona queda En línea (RN-19).
+    /// Devuelve la conexión que tenía ANTES (para saber si "volvió" a estar en línea), o null si la zona no está.
+    /// </summary>
+    public EstadoConexion? RegistrarLectura(int zonaId, LecturaActual lectura)
     {
         if (!_zonas.TryGetValue(zonaId, out var zona))
         {
-            return;
+            return null;
         }
 
         lock (zona.Candado)
         {
+            var anterior = zona.Conexion;
             zona.UltimaLectura = lectura;
             zona.Conexion = EstadoConexion.EnLinea;
+            return anterior;
+        }
+    }
+
+    /// <summary>Foto del estado de una zona activa, o null si no está en la caché.</summary>
+    public InstantaneaZona? ObtenerInstantanea(int zonaId)
+    {
+        if (!_zonas.TryGetValue(zonaId, out var zona))
+        {
+            return null;
+        }
+
+        lock (zona.Candado)
+        {
+            return CrearInstantanea(zona);
         }
     }
 
@@ -241,13 +260,16 @@ public class EstadoZonasCache
         {
             lock (zona.Candado)
             {
-                resultado.Add(new InstantaneaZona(
-                    zona.ZonaId, zona.Nombre, zona.DispositivoId, zona.Modo, zona.Perfil, zona.Conexion,
-                    zona.UltimaLectura,
-                    zona.Actuadores.Values.OrderBy(a => a.Tipo).ToList(),
-                    zona.UltimoFinRiegoUtc));
+                resultado.Add(CrearInstantanea(zona));
             }
         }
         return resultado;
     }
+
+    // Debe llamarse dentro de lock(zona.Candado).
+    private static InstantaneaZona CrearInstantanea(EstadoZona zona) => new(
+        zona.ZonaId, zona.Nombre, zona.DispositivoId, zona.Modo, zona.Perfil, zona.Conexion,
+        zona.UltimaLectura,
+        zona.Actuadores.Values.OrderBy(a => a.Tipo).ToList(),
+        zona.UltimoFinRiegoUtc);
 }

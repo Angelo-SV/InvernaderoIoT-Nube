@@ -23,6 +23,7 @@ public class ProcesadorMensajesTests : IAsyncLifetime
     private readonly BaseDatosEnMemoria _bd = new();
     private readonly EstadoZonasCache _cache = new();
     private readonly DateTime _ahoraUtc = new(2026, 9, 29, 18, 0, 0, DateTimeKind.Utc);
+    private readonly NotificadorFalso _notificador = new();
     private ServiceProvider _servicios = null!;
     private ProcesadorMensajesService _procesador = null!;
 
@@ -30,6 +31,10 @@ public class ProcesadorMensajesTests : IAsyncLifetime
     {
         var coleccion = new ServiceCollection();
         coleccion.AddScoped(_ => _bd.CrearContexto());
+        coleccion.AddSingleton<TimeProvider>(new FakeTimeProvider(_ahoraUtc));
+        coleccion.AddSingleton(_cache);
+        coleccion.AddSingleton<INotificadorTiempoReal>(_notificador);
+        coleccion.AddScoped<ServicioEventos>();
         _servicios = coleccion.BuildServiceProvider();
 
         using (var db = _bd.CrearContexto())
@@ -42,6 +47,7 @@ public class ProcesadorMensajesTests : IAsyncLifetime
             Channel.CreateUnbounded<MensajeEntrante>(),
             _servicios.GetRequiredService<IServiceScopeFactory>(),
             _cache,
+            _notificador,
             Options.Create(new OpcionesMqtt { PrefijoTopics = Prefijo }),
             NullLogger<ProcesadorMensajesService>.Instance);
     }
@@ -138,5 +144,58 @@ public class ProcesadorMensajesTests : IAsyncLifetime
 
         using var db = _bd.CrearContexto();
         Assert.Equal(1, await db.PeriodosRiego.CountAsync());
+    }
+
+    // ---------------- Notificaciones en tiempo real (RF-21, RF-22) ----------------
+
+    [Fact]
+    public async Task LecturaValida_SeNotificaConSuEstadoDeRango_RF21_RF22()
+    {
+        // Zona 1 (Tomate): temperatura 18-30, suelo 35-70. Temp 31 = alta, suelo 20 = baja.
+        var json = """{"dispositivoId":"esp32-zona1","temperatura":31,"humedadAire":70,"humedadSuelo":20,"luz":800}""";
+
+        await _procesador.ProcesarAsync(Mensaje("esp32-zona1", "lecturas", json));
+
+        var llamada = Assert.Single(_notificador.Lecturas);
+        Assert.Equal(31, llamada.Lectura.Temperatura);
+        Assert.Equal(EstadoRango.Alto, llamada.Rangos.Temperatura);
+        Assert.Equal(EstadoRango.Normal, llamada.Rangos.HumedadAire);
+        Assert.Equal(EstadoRango.Bajo, llamada.Rangos.HumedadSuelo);
+
+        // La primera lectura pasa la zona de "Sin datos" a "En línea".
+        var estado = Assert.Single(_notificador.EstadosZona);
+        Assert.Equal(EstadoConexion.EnLinea, estado.Conexion);
+    }
+
+    [Fact]
+    public async Task SegundaLectura_NoRepiteElCambioDeConexion()
+    {
+        var json = """{"dispositivoId":"sim-zona2","temperatura":21,"humedadAire":70,"humedadSuelo":55,"luz":640}""";
+
+        await _procesador.ProcesarAsync(Mensaje("sim-zona2", "lecturas", json));
+        await _procesador.ProcesarAsync(Mensaje("sim-zona2", "lecturas", json, segundosDespues: 5));
+
+        Assert.Equal(2, _notificador.Lecturas.Count);
+        Assert.Single(_notificador.EstadosZona);
+    }
+
+    [Fact]
+    public async Task EstadoDeActuador_SeNotifica()
+    {
+        await _procesador.ProcesarAsync(Mensaje("sim-zona2", "estado", Estado("sim-zona2", riego: true)));
+
+        var llamada = Assert.Single(_notificador.Actuadores);
+        Assert.Equal(TipoActuador.Riego, llamada.Tipo);
+        Assert.True(llamada.Encendido);
+        Assert.False(llamada.Pendiente);
+    }
+
+    [Fact]
+    public async Task MensajeInvalido_NoNotificaNada()
+    {
+        await _procesador.ProcesarAsync(Mensaje("sim-zona2", "lecturas", "{\"x\":"));
+
+        Assert.Empty(_notificador.Lecturas);
+        Assert.Empty(_notificador.EstadosZona);
     }
 }

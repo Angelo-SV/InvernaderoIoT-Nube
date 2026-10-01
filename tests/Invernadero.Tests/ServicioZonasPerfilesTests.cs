@@ -23,7 +23,7 @@ public class ServicioZonasPerfilesTests : IAsyncLifetime
         _db = _bd.CrearContexto();
         await DatosIniciales.SembrarAsync(_db, _reloj);
         await _cache.InicializarAsync(_db);
-        _servicio = new ServicioZonasPerfiles(_db, _cache, new ServicioEventos(_db, _reloj), _reloj);
+        _servicio = new ServicioZonasPerfiles(_db, _cache, new ServicioEventos(_db, _reloj, _cache, new NotificadorFalso()), _reloj);
     }
 
     public async Task DisposeAsync()

@@ -1,6 +1,7 @@
 using Invernadero.Web.Configuracion;
 using Invernadero.Web.Datos;
 using Invernadero.Web.Dominio;
+using Invernadero.Web.Hubs;
 using Invernadero.Web.Mqtt;
 using Invernadero.Web.Servicios;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -34,6 +35,10 @@ builder.Services.AddSingleton<HoraCostaRica>();
 
 // Estado vivo de las zonas en memoria (§5.1).
 builder.Services.AddSingleton<EstadoZonasCache>();
+
+// Tiempo real con SignalR: el servidor envía los cambios al navegador (RF-21, §5.7).
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<INotificadorTiempoReal, NotificadorTiempoReal>();
 
 // MQTT: un solo cliente compartido por la ingesta y la publicación de comandos.
 builder.Services.AddSingleton<IMqttClient>(_ => new MqttClientFactory().CreateMqttClient());
@@ -135,6 +140,7 @@ app.UseAuthorization();
 app.MapStaticAssets();
 app.MapRazorPages()
    .WithStaticAssets();
+app.MapHub<InvernaderoHub>("/hubs/invernadero");
 
 await app.RunAsync();
 

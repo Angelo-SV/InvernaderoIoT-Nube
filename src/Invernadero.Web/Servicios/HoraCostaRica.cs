@@ -23,6 +23,9 @@ public class HoraCostaRica
     /// <summary>Formato corto para la interfaz, por ejemplo "29/09/2026 14:05:10".</summary>
     public string Formatear(DateTime fechaUtc) => DesdeUtc(fechaUtc).ToString("dd/MM/yyyy HH:mm:ss");
 
+    /// <summary>Solo la hora, por ejemplo "14:05:10".</summary>
+    public string FormatearHora(DateTime fechaUtc) => DesdeUtc(fechaUtc).ToString("HH:mm:ss");
+
     private static TimeZoneInfo BuscarZona(string nombreIana, string nombreWindows)
     {
         try

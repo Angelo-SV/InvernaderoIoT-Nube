@@ -14,12 +14,14 @@ namespace Invernadero.Web.Servicios;
 /// - Lectura: valida, guarda y actualiza la caché (RF-14, RF-15, RF-16, RN-04, RN-23).
 /// - Estado: guarda los cambios de los actuadores y los periodos de riego (RF-17).
 /// Un mensaje con error nunca detiene el servicio (RNF-15).
-/// En fases siguientes aquí se agregan las notificaciones (Fase 3), las reglas (Fase 4) y las alertas (Fase 5).
+/// Cada cambio se envía al navegador en tiempo real (RF-21).
+/// En fases siguientes aquí se agregan las reglas (Fase 4) y las alertas (Fase 5).
 /// </summary>
 public class ProcesadorMensajesService(
     Channel<MensajeEntrante> cola,
     IServiceScopeFactory scopeFactory,
     EstadoZonasCache cache,
+    INotificadorTiempoReal notificador,
     IOptions<OpcionesMqtt> opcionesMqtt,
     ILogger<ProcesadorMensajesService> logger) : BackgroundService
 {
@@ -97,8 +99,30 @@ public class ProcesadorMensajesService(
             await db.SaveChangesAsync(ct);
         }
 
-        cache.RegistrarLectura(resultado.ZonaId, new LecturaActual(
-            lectura.FechaUtc, lectura.Temperatura, lectura.HumedadAire, lectura.HumedadSuelo, lectura.Luz));
+        var lecturaActual = new LecturaActual(
+            lectura.FechaUtc, lectura.Temperatura, lectura.HumedadAire, lectura.HumedadSuelo, lectura.Luz);
+        var conexionAnterior = cache.RegistrarLectura(resultado.ZonaId, lecturaActual);
+        var zona = cache.ObtenerInstantanea(resultado.ZonaId);
+
+        if (zona is not null)
+        {
+            // Al navegador: valores nuevos y si están fuera del rango del perfil (RF-21, RF-22).
+            await notificador.LecturaAsync(zona.ZonaId, lecturaActual, ClasificadorRangos.Clasificar(zona.Perfil, lecturaActual), ct);
+
+            // Si la zona no estaba En línea, ahora lo está (RN-19).
+            if (conexionAnterior is not EstadoConexion.EnLinea)
+            {
+                await notificador.EstadoZonaAsync(zona.ZonaId, EstadoConexion.EnLinea, zona.Modo, ct);
+            }
+
+            if (conexionAnterior == EstadoConexion.Desconectada)
+            {
+                using var scope = scopeFactory.CreateScope();
+                var eventos = scope.ServiceProvider.GetRequiredService<ServicioEventos>();
+                await eventos.RegistrarAsync(TipoEvento.Conexion, $"{zona.Nombre} volvió a estar en línea.", zonaId: zona.ZonaId, ct: ct);
+                logger.LogInformation("{Zona} volvió a estar en línea.", zona.Nombre);
+            }
+        }
 
         logger.LogDebug("Lectura guardada de {Dispositivo}: T={Temperatura} HA={HumedadAire} HS={HumedadSuelo} L={Luz}",
             dispositivoId, lectura.Temperatura, lectura.HumedadAire, lectura.HumedadSuelo, lectura.Luz);
@@ -155,6 +179,7 @@ public class ProcesadorMensajesService(
         foreach (var (tipoActuador, encendido) in cambios)
         {
             cache.ActualizarActuador(zonaId, tipoActuador, encendido, ahoraUtc);
+            await notificador.ActuadorAsync(zonaId, tipoActuador, encendido, pendiente: false, ct);
             logger.LogInformation("{Dispositivo} confirmó {Actuador} {Estado}.",
                 dispositivoId, tipoActuador, encendido ? "ENCENDIDO" : "APAGADO");
         }

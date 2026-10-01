@@ -19,7 +19,7 @@ public class ServicioUsuariosTests : IAsyncLifetime
     {
         _db = _bd.CrearContexto();
         await DatosIniciales.SembrarAsync(_db, _reloj);
-        _servicio = new ServicioUsuarios(_db, new PasswordHasher<Usuario>(), new ServicioEventos(_db, _reloj), _reloj);
+        _servicio = new ServicioUsuarios(_db, new PasswordHasher<Usuario>(), new ServicioEventos(_db, _reloj, new EstadoZonasCache(), new NotificadorFalso()), _reloj);
     }
 
     public async Task DisposeAsync()
