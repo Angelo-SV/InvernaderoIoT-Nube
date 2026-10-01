@@ -1,5 +1,4 @@
 using Invernadero.Web.Servicios;
-using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace Invernadero.Web.Pages;
 
@@ -7,8 +6,10 @@ namespace Invernadero.Web.Pages;
 /// Panel principal (spec §7, pantalla 2): una tarjeta por zona activa y los últimos 10 eventos
 /// (RF-20, RF-24, HU-08). Las tarjetas se leen de la caché en memoria, no de la base de datos,
 /// para que la página cargue rápido (RNF-04). Después, panel.js las actualiza en tiempo real (RF-21).
+/// Los controles de actuadores y modo vienen de PaginaConControles (RF-26, RF-27).
 /// </summary>
-public class IndexModel(EstadoZonasCache cache, ConsultaEventos consultaEventos) : PageModel
+public class IndexModel(EstadoZonasCache cache, ConsultaEventos consultaEventos, ServicioComandos comandos)
+    : PaginaConControles(comandos)
 {
     public const int CantidadEventos = 10;
 

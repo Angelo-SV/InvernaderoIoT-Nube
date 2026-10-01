@@ -1,19 +1,20 @@
 using Invernadero.Web.Servicios;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace Invernadero.Web.Pages.Zonas;
 
 /// <summary>
 /// Detalle de una zona (spec §7, pantalla 3; RF-23, RF-25, HU-09): tarjeta en tiempo real,
 /// datos del perfil, últimos eventos de la zona y 4 gráficas de las últimas 24 horas.
-/// Los controles de los actuadores se agregan en la Fase 4 y los riegos programados en la Fase 6.
+/// Los controles de actuadores y modo vienen de PaginaConControles (HU-09.2); los riegos programados
+/// se agregan en la Fase 6.
 /// </summary>
 public class DetalleModel(
     EstadoZonasCache cache,
     ConsultaEventos consultaEventos,
     ServicioHistorial historial,
-    HoraCostaRica hora) : PageModel
+    HoraCostaRica hora,
+    ServicioComandos comandos) : PaginaConControles(comandos)
 {
     public const int CantidadEventos = 20;
 

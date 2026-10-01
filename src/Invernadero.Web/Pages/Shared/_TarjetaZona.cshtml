@@ -44,11 +44,15 @@
                 <i class="bi @iconoConexion" aria-hidden="true"></i> @TextosInterfaz.Conexion(z.Conexion)
             </span>
         </div>
-        <div class="small mt-1">
-            Modo: <span class="badge text-bg-light border" data-zona="@z.ZonaId" data-campo="modo">
-                <i class="bi bi-gear" aria-hidden="true"></i> @TextosInterfaz.Modo(z.Modo)
-            </span>
+        @* Modo Automático / Manual (RF-27, HU-11). Se puede cambiar aunque la zona esté desconectada. *@
+        <div class="form-check form-switch small mt-2 mb-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="modo-@z.ZonaId"
+                   data-zona="@z.ZonaId" data-control="modo" @(z.Modo == ModoZona.Automatico ? "checked" : "") />
+            <label class="form-check-label" for="modo-@z.ZonaId">
+                Modo: <span data-zona="@z.ZonaId" data-campo="modo"><i class="bi bi-gear" aria-hidden="true"></i> @TextosInterfaz.Modo(z.Modo)</span>
+            </label>
         </div>
+        <div class="small text-muted">En Automático, las reglas pueden cambiar los actuadores. Para mandar a mano, use Manual.</div>
     </div>
 
     <ul class="list-group list-group-flush">
@@ -74,21 +78,31 @@
         }
     </ul>
 
-    <div class="card-body py-2">
+    @* Actuadores con su estado (Encendido / Apagado / Pendiente…) y botón de control manual (RF-26, RF-30, HU-10).
+       Los botones se deshabilitan si la zona no está En línea o si hay un comando pendiente (HU-10.3). *@
+    <div class="card-body py-2" data-zona-tarjeta="@z.ZonaId" data-conexion="@z.Conexion">
         <div class="small text-muted mb-1">Actuadores</div>
         <ul class="list-unstyled mb-0">
             @foreach (var a in z.Actuadores)
             {
-                <li class="d-flex justify-content-between align-items-center py-1">
-                    <span><i class="bi @iconosActuador[a.Tipo]" aria-hidden="true"></i> @TextosInterfaz.Actuador(a.Tipo)</span>
-                    <span class="badge actuador @(a.Encendido ? "actuador-encendido" : "actuador-apagado")"
-                          data-zona="@z.ZonaId" data-actuador="@a.Tipo">
-                        <i class="bi @(a.Encendido ? "bi-toggle-on" : "bi-toggle-off")" aria-hidden="true"></i>
-                        @TextosInterfaz.Encendido(a.Encendido)
+                var claseEstado = a.EstaPendiente ? "actuador-pendiente" : a.Encendido ? "actuador-encendido" : "actuador-apagado";
+                var iconoEstado = a.EstaPendiente ? "bi-hourglass-split" : a.Encendido ? "bi-toggle-on" : "bi-toggle-off";
+                var deshabilitado = z.Conexion != EstadoConexion.EnLinea || a.EstaPendiente;
+                <li class="d-flex justify-content-between align-items-center py-1 gap-2">
+                    <span class="me-auto"><i class="bi @iconosActuador[a.Tipo]" aria-hidden="true"></i> @TextosInterfaz.Actuador(a.Tipo)</span>
+                    <span class="badge actuador @claseEstado" data-zona="@z.ZonaId" data-actuador="@a.Tipo">
+                        <i class="bi @iconoEstado" aria-hidden="true"></i> @TextosInterfaz.EstadoActuador(a)
                     </span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary boton-actuador"
+                            data-zona="@z.ZonaId" data-control="actuador" data-tipo="@a.Tipo"
+                            data-encendido="@(a.Encendido ? "true" : "false")" data-pendiente="@(a.EstaPendiente ? "true" : "false")"
+                            @(deshabilitado ? "disabled" : "")>
+                        @(a.Encendido ? "Apagar" : "Encender")
+                    </button>
                 </li>
             }
         </ul>
+        <div class="small mt-1" data-zona="@z.ZonaId" data-campo="mensaje" role="status"></div>
     </div>
 
     <div class="card-footer small d-flex justify-content-between align-items-center">

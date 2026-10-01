@@ -22,6 +22,8 @@
     </div>
     <span id="estado-tiempo-real" class="small text-muted" role="status"></span>
 </div>
+@* Token antiforgery para los botones de control (panel.js lo envía en la cabecera RequestVerificationToken). *@
+@Html.AntiForgeryToken()
 
 <div class="row g-3">
     <div class="col-lg-4">

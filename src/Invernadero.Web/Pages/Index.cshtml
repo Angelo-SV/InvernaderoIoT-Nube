@@ -9,6 +9,8 @@
     <h1 class="h3 mb-0"><i class="bi bi-grid" aria-hidden="true"></i> Panel del invernadero</h1>
     <span id="estado-tiempo-real" class="small text-muted" role="status"></span>
 </div>
+@* Token antiforgery para los botones de control (panel.js lo envía en la cabecera RequestVerificationToken). *@
+@Html.AntiForgeryToken()
 
 @if (Model.Zonas.Count == 0)
 {
