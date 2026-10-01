@@ -22,8 +22,26 @@ public record PerfilZona(
 /// <summary>Última lectura válida recibida de una zona.</summary>
 public record LecturaActual(DateTime FechaUtc, double Temperatura, double HumedadAire, double HumedadSuelo, double Luz);
 
-/// <summary>Estado confirmado de un actuador.</summary>
-public record EstadoActuador(TipoActuador Tipo, bool Encendido, DateTime? EncendidoDesdeUtc);
+/// <summary>Comando enviado al dispositivo que todavía no se confirma (RF-30).</summary>
+/// <param name="DuracionObjetivo">Solo para encender el riego: cuánto debe durar antes de apagarse solo.</param>
+public record ComandoPendiente(string ComandoId, bool Encender, DateTime EnviadoUtc, OrigenAccion Origen, TimeSpan? DuracionObjetivo);
+
+/// <summary>
+/// Estado de un actuador: el último confirmado por el dispositivo y, si lo hay, el comando pendiente.
+/// </summary>
+/// <param name="OrigenEncendido">Quién lo encendió (Manual, Automática o Programada).</param>
+/// <param name="DuracionObjetivo">Para el riego: duración tras la cual el supervisor lo apaga.
+/// Si es null, el supervisor usa la duración por defecto según el origen.</param>
+public record EstadoActuador(
+    TipoActuador Tipo,
+    bool Encendido,
+    DateTime? EncendidoDesdeUtc,
+    OrigenAccion? OrigenEncendido = null,
+    TimeSpan? DuracionObjetivo = null,
+    ComandoPendiente? Pendiente = null)
+{
+    public bool EstaPendiente => Pendiente is not null;
+}
 
 /// <summary>Foto inmutable del estado de una zona, para mostrar en la UI sin riesgo de hilos.</summary>
 public record InstantaneaZona(
@@ -35,13 +53,28 @@ public record InstantaneaZona(
     EstadoConexion Conexion,
     LecturaActual? UltimaLectura,
     IReadOnlyList<EstadoActuador> Actuadores,
-    DateTime? UltimoFinRiegoUtc);
+    DateTime? UltimoFinRiegoUtc)
+{
+    public EstadoActuador Actuador(TipoActuador tipo) => Actuadores.Single(a => a.Tipo == tipo);
+}
+
+/// <summary>Resultado de intentar marcar un actuador como Pendiente.</summary>
+public enum ResultadoMarcaPendiente
+{
+    Marcado,
+    ZonaNoExiste,
+    ZonaSinConexion,
+    YaPendiente,
+    SinCambio
+}
+
+/// <summary>Comando que venció sin confirmación.</summary>
+public record ComandoVencido(InstantaneaZona Zona, TipoActuador Tipo, ComandoPendiente Comando);
 
 /// <summary>
 /// Estado vivo de cada zona activa, en memoria, para no consultar la base de datos en cada lectura
 /// (ESPECIFICACION_TECNICA.md §5.1). Se inicializa desde la BD al arrancar.
 /// Es seguro para hilos: cada zona tiene su propio candado.
-/// En fases siguientes se agregan los comandos pendientes (Fase 4) y la recarga al editar (Fase 2).
 /// </summary>
 public class EstadoZonasCache
 {
@@ -73,13 +106,13 @@ public class EstadoZonasCache
             .Where(z => z.Activa)
             .ToListAsync(ct);
 
-        // Para el riego: el periodo abierto indica desde cuándo está encendido,
+        // Para el riego: el periodo abierto indica desde cuándo está encendido y quién lo encendió,
         // y el último periodo cerrado indica cuándo terminó el último riego (RN-07).
-        var periodosAbiertos = await db.PeriodosRiego.AsNoTracking()
-            .Where(p => p.FinUtc == null)
+        var periodosAbiertos = (await db.PeriodosRiego.AsNoTracking()
+                .Where(p => p.FinUtc == null)
+                .ToListAsync(ct))
             .GroupBy(p => p.ZonaId)
-            .Select(g => new { ZonaId = g.Key, InicioUtc = g.Max(p => p.InicioUtc) })
-            .ToDictionaryAsync(x => x.ZonaId, x => x.InicioUtc, ct);
+            .ToDictionary(g => g.Key, g => g.MaxBy(p => p.InicioUtc)!);
 
         var ultimosFines = await db.PeriodosRiego.AsNoTracking()
             .Where(p => p.FinUtc != null)
@@ -92,8 +125,7 @@ public class EstadoZonasCache
 
         foreach (var zona in zonas)
         {
-            var periodoAbierto = periodosAbiertos.TryGetValue(zona.Id, out var inicio) ? inicio : (DateTime?)null;
-            _zonas[zona.Id] = CrearEstado(zona, periodoAbierto, ultimosFines.GetValueOrDefault(zona.Id));
+            _zonas[zona.Id] = CrearEstado(zona, periodosAbiertos.GetValueOrDefault(zona.Id), ultimosFines.GetValueOrDefault(zona.Id));
             _zonaPorDispositivo[zona.DispositivoId] = zona.Id;
         }
     }
@@ -141,7 +173,8 @@ public class EstadoZonasCache
             // Zona nueva o reactivada.
             var periodoAbierto = await db.PeriodosRiego.AsNoTracking()
                 .Where(p => p.ZonaId == zonaId && p.FinUtc == null)
-                .MaxAsync(p => (DateTime?)p.InicioUtc, ct);
+                .OrderByDescending(p => p.InicioUtc)
+                .FirstOrDefaultAsync(ct);
             var ultimoFin = await db.PeriodosRiego.AsNoTracking()
                 .Where(p => p.ZonaId == zonaId && p.FinUtc != null)
                 .MaxAsync(p => p.FinUtc, ct);
@@ -151,7 +184,7 @@ public class EstadoZonasCache
         _zonaPorDispositivo[zona.DispositivoId] = zonaId;
     }
 
-    private static EstadoZona CrearEstado(Zona zona, DateTime? inicioRiegoAbierto, DateTime? ultimoFinRiego)
+    private static EstadoZona CrearEstado(Zona zona, PeriodoRiego? riegoAbierto, DateTime? ultimoFinRiego)
     {
         var estado = new EstadoZona
         {
@@ -166,13 +199,15 @@ public class EstadoZonasCache
         foreach (var actuador in zona.Actuadores)
         {
             DateTime? desde = null;
+            OrigenAccion? origen = null;
             if (actuador.Encendido)
             {
-                desde = actuador.Tipo == TipoActuador.Riego && inicioRiegoAbierto is not null
-                    ? inicioRiegoAbierto
-                    : actuador.UltimoCambioUtc;
+                var esRiegoAbierto = actuador.Tipo == TipoActuador.Riego && riegoAbierto is not null;
+                desde = esRiegoAbierto ? riegoAbierto!.InicioUtc : actuador.UltimoCambioUtc;
+                // Si no se sabe quién lo encendió, se trata como manual (protección RN-14).
+                origen = esRiegoAbierto ? riegoAbierto!.Origen : OrigenAccion.Manual;
             }
-            estado.Actuadores[actuador.Tipo] = new EstadoActuador(actuador.Tipo, actuador.Encendido, desde);
+            estado.Actuadores[actuador.Tipo] = new EstadoActuador(actuador.Tipo, actuador.Encendido, desde, origen);
         }
 
         return estado;
@@ -242,22 +277,14 @@ public class EstadoZonasCache
         }
     }
 
-    /// <summary>Último estado confirmado de un actuador.</summary>
-    public bool EstaEncendido(int zonaId, TipoActuador tipo)
-    {
-        if (!_zonas.TryGetValue(zonaId, out var zona))
-        {
-            return false;
-        }
-
-        lock (zona.Candado)
-        {
-            return zona.Actuadores.TryGetValue(tipo, out var actuador) && actuador.Encendido;
-        }
-    }
-
-    /// <summary>Registra un cambio de estado confirmado por el dispositivo (RF-17).</summary>
-    public void ActualizarActuador(int zonaId, TipoActuador tipo, bool encendido, DateTime fechaUtc)
+    /// <summary>
+    /// Registra un cambio de estado confirmado por el dispositivo (RF-17).
+    /// Si se encendió, guarda quién lo encendió y la duración objetivo (para el apagado automático del riego).
+    /// Un comando pendiente, si lo hay, se conserva.
+    /// </summary>
+    public void ActualizarActuador(
+        int zonaId, TipoActuador tipo, bool encendido, DateTime fechaUtc,
+        OrigenAccion origen = OrigenAccion.Manual, TimeSpan? duracionObjetivo = null)
     {
         if (!_zonas.TryGetValue(zonaId, out var zona))
         {
@@ -266,13 +293,137 @@ public class EstadoZonasCache
 
         lock (zona.Candado)
         {
-            zona.Actuadores[tipo] = new EstadoActuador(tipo, encendido, encendido ? fechaUtc : null);
+            var pendiente = zona.Actuadores.GetValueOrDefault(tipo)?.Pendiente;
+            zona.Actuadores[tipo] = encendido
+                ? new EstadoActuador(tipo, true, fechaUtc, origen, duracionObjetivo, pendiente)
+                : new EstadoActuador(tipo, false, null, null, null, pendiente);
 
             // Se anota cuándo terminó el último riego, para el tiempo de espera (RN-07).
             if (tipo == TipoActuador.Riego && !encendido)
             {
                 zona.UltimoFinRiegoUtc = fechaUtc;
             }
+        }
+    }
+
+    // ---------------- Comandos pendientes (RF-30) ----------------
+
+    /// <summary>
+    /// Marca un actuador como Pendiente si se puede enviar el comando. Todo se revisa dentro del candado,
+    /// así dos comandos simultáneos no pueden quedar pendientes a la vez:
+    /// - la zona debe estar En línea (HU-10.3; "Sin datos" tampoco sirve, decisión D7);
+    /// - no debe haber otro comando pendiente para ese actuador;
+    /// - si el actuador ya está en el estado pedido, no hay nada que hacer (idempotente).
+    /// </summary>
+    public ResultadoMarcaPendiente IntentarMarcarPendiente(int zonaId, TipoActuador tipo, ComandoPendiente comando)
+    {
+        if (!_zonas.TryGetValue(zonaId, out var zona))
+        {
+            return ResultadoMarcaPendiente.ZonaNoExiste;
+        }
+
+        lock (zona.Candado)
+        {
+            if (zona.Conexion != EstadoConexion.EnLinea)
+            {
+                return ResultadoMarcaPendiente.ZonaSinConexion;
+            }
+
+            var actual = zona.Actuadores[tipo];
+            if (actual.EstaPendiente)
+            {
+                return ResultadoMarcaPendiente.YaPendiente;
+            }
+
+            if (actual.Encendido == comando.Encender)
+            {
+                return ResultadoMarcaPendiente.SinCambio;
+            }
+
+            zona.Actuadores[tipo] = actual with { Pendiente = comando };
+            return ResultadoMarcaPendiente.Marcado;
+        }
+    }
+
+    /// <summary>Quita el Pendiente de un comando concreto (por ejemplo, si no se pudo publicar).</summary>
+    public void QuitarPendiente(int zonaId, TipoActuador tipo, string comandoId)
+    {
+        if (!_zonas.TryGetValue(zonaId, out var zona))
+        {
+            return;
+        }
+
+        lock (zona.Candado)
+        {
+            var actual = zona.Actuadores[tipo];
+            if (actual.Pendiente?.ComandoId == comandoId)
+            {
+                zona.Actuadores[tipo] = actual with { Pendiente = null };
+            }
+        }
+    }
+
+    /// <summary>
+    /// El dispositivo respondió con este comandoId: se quita el Pendiente y se devuelve el comando
+    /// (con su origen y duración) para registrar bien el cambio. Null si no había un comando con ese id.
+    /// </summary>
+    public (TipoActuador Tipo, ComandoPendiente Comando)? ConfirmarComando(int zonaId, string comandoId)
+    {
+        if (!_zonas.TryGetValue(zonaId, out var zona))
+        {
+            return null;
+        }
+
+        lock (zona.Candado)
+        {
+            foreach (var actual in zona.Actuadores.Values.ToList())
+            {
+                if (actual.Pendiente?.ComandoId == comandoId)
+                {
+                    zona.Actuadores[actual.Tipo] = actual with { Pendiente = null };
+                    return (actual.Tipo, actual.Pendiente);
+                }
+            }
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Quita los comandos que llevan más del tiempo límite sin confirmar (RF-30).
+    /// El actuador queda en su último estado confirmado. Devuelve los que vencieron.
+    /// </summary>
+    public IReadOnlyList<ComandoVencido> QuitarPendientesVencidos(DateTime ahoraUtc, TimeSpan limite)
+    {
+        var vencidos = new List<ComandoVencido>();
+        foreach (var zona in _zonas.Values)
+        {
+            lock (zona.Candado)
+            {
+                foreach (var actual in zona.Actuadores.Values.ToList())
+                {
+                    if (actual.Pendiente is { } pendiente && ahoraUtc - pendiente.EnviadoUtc >= limite)
+                    {
+                        zona.Actuadores[actual.Tipo] = actual with { Pendiente = null };
+                        vencidos.Add(new ComandoVencido(CrearInstantanea(zona), actual.Tipo, pendiente));
+                    }
+                }
+            }
+        }
+        return vencidos;
+    }
+
+    /// <summary>Cambia el modo de una zona en memoria (RF-27). Devuelve false si la zona no está en la caché.</summary>
+    public bool CambiarModo(int zonaId, ModoZona modo)
+    {
+        if (!_zonas.TryGetValue(zonaId, out var zona))
+        {
+            return false;
+        }
+
+        lock (zona.Candado)
+        {
+            zona.Modo = modo;
+            return true;
         }
     }
 

@@ -141,58 +141,91 @@ public class ProcesadorMensajesService(
         var zonaId = resultado.ZonaId;
         var ahoraUtc = mensaje.RecibidoUtc;
 
-        // Solo interesan los actuadores cuyo valor cambió respecto al último confirmado.
+        // 1. Si responde a un comando nuestro, se quita el "Pendiente…" (RF-30).
+        var confirmado = estado.ComandoId is null ? null : cache.ConfirmarComando(zonaId, estado.ComandoId);
+
+        // 2. Solo interesan los actuadores cuyo valor cambió respecto al último confirmado.
+        var zona = cache.ObtenerInstantanea(zonaId);
+        if (zona is null)
+        {
+            return;
+        }
+
         var cambios = new[]
             {
                 (Tipo: TipoActuador.Riego, Encendido: estado.Riego),
                 (Tipo: TipoActuador.Ventilacion, Encendido: estado.Ventilacion),
                 (Tipo: TipoActuador.Iluminacion, Encendido: estado.Iluminacion)
             }
-            .Where(c => cache.EstaEncendido(zonaId, c.Tipo) != c.Encendido)
+            .Where(c => zona.Actuador(c.Tipo).Encendido != c.Encendido)
+            .Select(c =>
+            {
+                // Quién lo encendió: el comando confirmado; si el cambio vino de fuera, se trata como manual (RN-14).
+                var delComando = confirmado is { } conf && conf.Tipo == c.Tipo && conf.Comando.Encender == c.Encendido;
+                return (c.Tipo, c.Encendido,
+                    Origen: delComando ? confirmado!.Value.Comando.Origen : OrigenAccion.Manual,
+                    Duracion: delComando ? confirmado!.Value.Comando.DuracionObjetivo : null);
+            })
             .ToList();
 
-        if (cambios.Count == 0)
+        if (cambios.Count > 0)
         {
-            return;
-        }
-
-        using (var scope = scopeFactory.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<InvernaderoDbContext>();
-
-            foreach (var (tipoActuador, encendido) in cambios)
+            using (var scope = scopeFactory.CreateScope())
             {
-                var actuador = await db.Actuadores.SingleAsync(a => a.ZonaId == zonaId && a.Tipo == tipoActuador, ct);
-                actuador.Encendido = encendido;
-                actuador.UltimoCambioUtc = ahoraUtc;
+                var db = scope.ServiceProvider.GetRequiredService<InvernaderoDbContext>();
 
-                if (tipoActuador == TipoActuador.Riego)
+                foreach (var cambio in cambios)
                 {
-                    await RegistrarPeriodoRiegoAsync(db, zonaId, encendido, ahoraUtc, ct);
+                    var actuador = await db.Actuadores.SingleAsync(a => a.ZonaId == zonaId && a.Tipo == cambio.Tipo, ct);
+                    actuador.Encendido = cambio.Encendido;
+                    actuador.UltimoCambioUtc = ahoraUtc;
+
+                    if (cambio.Tipo == TipoActuador.Riego)
+                    {
+                        await RegistrarPeriodoRiegoAsync(db, zonaId, cambio.Encendido, cambio.Origen, ahoraUtc, ct);
+                    }
                 }
+
+                await db.SaveChangesAsync(ct);
             }
 
-            await db.SaveChangesAsync(ct);
+            // La caché se actualiza después de guardar, para que refleje lo que está en la BD.
+            foreach (var cambio in cambios)
+            {
+                cache.ActualizarActuador(zonaId, cambio.Tipo, cambio.Encendido, ahoraUtc, cambio.Origen, cambio.Duracion);
+                logger.LogInformation("{Dispositivo} confirmó {Actuador} {Estado}.",
+                    dispositivoId, cambio.Tipo, cambio.Encendido ? "ENCENDIDO" : "APAGADO");
+            }
         }
 
-        // La caché se actualiza después de guardar, para que refleje lo que está en la BD.
-        foreach (var (tipoActuador, encendido) in cambios)
+        // 3. Al navegador: cada actuador que cambió o cuyo comando se confirmó (aunque ya estuviera así).
+        var tiposANotificar = cambios.Select(c => c.Tipo).ToHashSet();
+        if (confirmado is { } c)
         {
-            cache.ActualizarActuador(zonaId, tipoActuador, encendido, ahoraUtc);
-            await notificador.ActuadorAsync(zonaId, tipoActuador, encendido, pendiente: false, ct);
-            logger.LogInformation("{Dispositivo} confirmó {Actuador} {Estado}.",
-                dispositivoId, tipoActuador, encendido ? "ENCENDIDO" : "APAGADO");
+            tiposANotificar.Add(c.Tipo);
+        }
+
+        var actualizada = cache.ObtenerInstantanea(zonaId);
+        foreach (var tipo in tiposANotificar)
+        {
+            var actuador = actualizada?.Actuador(tipo);
+            if (actuador is not null)
+            {
+                await notificador.ActuadorAsync(zonaId, tipo, actuador.Encendido, actuador.EstaPendiente, ct);
+            }
         }
     }
 
-    /// <summary>Abre un periodo de riego al encender y lo cierra al apagar (RF-44, RF-45).</summary>
+    /// <summary>
+    /// Abre un periodo de riego al encender y lo cierra al apagar (RF-44, RF-45).
+    /// El periodo guarda quién encendió el riego (manual, automático o programado).
+    /// </summary>
     private static async Task RegistrarPeriodoRiegoAsync(
-        InvernaderoDbContext db, int zonaId, bool encendido, DateTime ahoraUtc, CancellationToken ct)
+        InvernaderoDbContext db, int zonaId, bool encendido, OrigenAccion origen, DateTime ahoraUtc, CancellationToken ct)
     {
         if (encendido)
         {
-            // Hasta la Fase 4 no hay comandos propios, así que el origen se toma como Manual.
-            db.PeriodosRiego.Add(new PeriodoRiego { ZonaId = zonaId, InicioUtc = ahoraUtc, Origen = OrigenAccion.Manual });
+            db.PeriodosRiego.Add(new PeriodoRiego { ZonaId = zonaId, InicioUtc = ahoraUtc, Origen = origen });
             return;
         }
 

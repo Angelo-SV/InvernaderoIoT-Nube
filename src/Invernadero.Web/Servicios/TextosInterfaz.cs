@@ -26,6 +26,13 @@ public static class TextosInterfaz
 
     public static string Encendido(bool encendido) => encendido ? "Encendido" : "Apagado";
 
+    /// <summary>Texto del estado de un actuador, incluido el comando pendiente (RF-30).</summary>
+    public static string EstadoActuador(EstadoActuador actuador) =>
+        actuador.EstaPendiente ? "Pendiente…" : Encendido(actuador.Encendido);
+
+    /// <summary>"encender" o "apagar", como viaja en el comando MQTT y en la bitácora.</summary>
+    public static string Accion(bool encender) => encender ? "encender" : "apagar";
+
     public static string Rango(EstadoRango estado) => estado switch
     {
         EstadoRango.Bajo => "Bajo el mínimo",

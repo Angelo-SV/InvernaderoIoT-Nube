@@ -118,7 +118,7 @@ public class ProcesadorMensajesTests : IAsyncLifetime
         Assert.Equal(zonaId, periodo.ZonaId);
         Assert.Equal(_ahoraUtc, periodo.InicioUtc);
         Assert.Null(periodo.FinUtc);
-        Assert.True(_cache.EstaEncendido(zonaId, TipoActuador.Riego));
+        Assert.True(_cache.ObtenerInstantanea(zonaId)!.Actuador(TipoActuador.Riego).Encendido);
     }
 
     [Fact]

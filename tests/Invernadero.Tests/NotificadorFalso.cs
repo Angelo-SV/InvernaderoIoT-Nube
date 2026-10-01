@@ -18,6 +18,13 @@ public class NotificadorFalso : INotificadorTiempoReal
     public List<LlamadaEstadoZona> EstadosZona { get; } = [];
     public List<LlamadaActuador> Actuadores { get; } = [];
     public List<LlamadaEvento> Eventos { get; } = [];
+    public List<(int ZonaId, TipoActuador Tipo, string Mensaje)> ComandosFallidos { get; } = [];
+
+    public Task ComandoFallidoAsync(int zonaId, TipoActuador tipo, string mensaje, CancellationToken ct = default)
+    {
+        lock (ComandosFallidos) { ComandosFallidos.Add((zonaId, tipo, mensaje)); }
+        return Task.CompletedTask;
+    }
 
     public Task LecturaAsync(int zonaId, LecturaActual lectura, EstadosRango rangos, CancellationToken ct = default)
     {

@@ -42,7 +42,7 @@ builder.Services.AddSingleton<INotificadorTiempoReal, NotificadorTiempoReal>();
 
 // MQTT: un solo cliente compartido por la ingesta y la publicación de comandos.
 builder.Services.AddSingleton<IMqttClient>(_ => new MqttClientFactory().CreateMqttClient());
-builder.Services.AddSingleton<ServicioPublicacionMqtt>();
+builder.Services.AddSingleton<IPublicadorComandos, ServicioPublicacionMqtt>();
 
 // Cola interna entre la recepción MQTT y el procesamiento (RNF-07).
 // Acotada a 1000 mensajes: si se llena, se descarta el más viejo en vez de bloquear.
@@ -67,6 +67,7 @@ builder.Services.AddScoped<ServicioEventos>();
 builder.Services.AddScoped<ServicioZonasPerfiles>();
 builder.Services.AddScoped<ConsultaEventos>();
 builder.Services.AddScoped<ServicioHistorial>();
+builder.Services.AddScoped<ServicioComandos>();
 
 // Sesión con cookie (sin ASP.NET Core Identity).
 var minutosSesion = builder.Configuration.GetSection(OpcionesInvernadero.Seccion).Get<OpcionesInvernadero>()?.MinutosSesion ?? 30;

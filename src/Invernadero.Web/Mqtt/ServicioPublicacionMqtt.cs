@@ -8,13 +8,22 @@ using MQTTnet.Protocol;
 namespace Invernadero.Web.Mqtt;
 
 /// <summary>
+/// Publica comandos hacia los dispositivos. Es una interfaz para poder reemplazarla en las pruebas.
+/// </summary>
+public interface IPublicadorComandos
+{
+    /// <summary>Devuelve false si no hay conexión con el broker o si la publicación falla.</summary>
+    Task<bool> PublicarComandoAsync(string dispositivoId, ComandoMensaje comando, CancellationToken ct = default);
+}
+
+/// <summary>
 /// Publica comandos hacia los dispositivos usando el mismo cliente MQTT que la ingesta (RF-29).
-/// Lo usará ServicioComandos a partir de la Fase 4.
+/// La usa ServicioComandos.
 /// </summary>
 public class ServicioPublicacionMqtt(
     IMqttClient cliente,
     IOptions<OpcionesMqtt> opciones,
-    ILogger<ServicioPublicacionMqtt> logger)
+    ILogger<ServicioPublicacionMqtt> logger) : IPublicadorComandos
 {
     /// <summary>
     /// Publica un comando en <c>{prefijo}/{dispositivoId}/comandos</c> con QoS 1.
