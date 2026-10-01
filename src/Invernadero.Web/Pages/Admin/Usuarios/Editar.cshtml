@@ -1,0 +1,55 @@
+@page "{id:int?}"
+@model Invernadero.Web.Pages.Admin.Usuarios.EditarModel
+@using Invernadero.Web.Dominio
+@{
+    ViewData["Title"] = Model.EsNuevo ? "Nuevo usuario" : "Editar usuario";
+}
+
+<h1 class="h3 mb-3">@ViewData["Title"]</h1>
+
+<div class="row">
+    <div class="col-md-8 col-lg-6">
+        <form method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <div class="mb-3">
+                <label asp-for="Entrada.Nombre" class="form-label"></label>
+                <input asp-for="Entrada.Nombre" class="form-control" />
+                <span asp-validation-for="Entrada.Nombre" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Entrada.Correo" class="form-label"></label>
+                <input asp-for="Entrada.Correo" class="form-control" autocomplete="off" />
+                <span asp-validation-for="Entrada.Correo" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Entrada.Rol" class="form-label"></label>
+                <select asp-for="Entrada.Rol" asp-items="Html.GetEnumSelectList<Rol>()" class="form-select">
+                    <option value="">Seleccione un rol…</option>
+                </select>
+                <span asp-validation-for="Entrada.Rol" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Entrada.Contrasena" class="form-label">
+                    @(Model.EsNuevo ? "Contraseña inicial" : "Nueva contraseña (opcional)")
+                </label>
+                <input asp-for="Entrada.Contrasena" class="form-control" autocomplete="new-password" />
+                <div class="form-text">
+                    @(Model.EsNuevo
+                        ? "Mínimo 8 caracteres. Comuníquela al usuario; podrá cambiarla después."
+                        : "Déjela vacía para no cambiarla. Si escribe una, se restablece (mínimo 8 caracteres).")
+                </div>
+                <span asp-validation-for="Entrada.Contrasena" class="text-danger small"></span>
+            </div>
+
+            <button type="submit" class="btn btn-success">
+                <i class="bi bi-check-lg" aria-hidden="true"></i> Guardar
+            </button>
+            <a class="btn btn-outline-secondary" asp-page="Index">Cancelar</a>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

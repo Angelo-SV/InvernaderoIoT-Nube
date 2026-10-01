@@ -89,6 +89,64 @@ public class SeguridadTests(FabricaWebPruebas fabrica) : IClassFixture<FabricaWe
     }
 
     [Fact]
+    public async Task OperadorEnPaginaDeAdmin_Recibe403_RNF11()
+    {
+        var cliente = await AyudaSesion.ClienteConSesionAsync(fabrica, AyudaSesion.CorreoOperador, AyudaSesion.ContrasenaOperador);
+
+        var respuesta = await cliente.GetAsync("/Admin/Usuarios");
+
+        // La cookie redirige a /AccesoDenegado, que responde 403.
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+        Assert.StartsWith("/AccesoDenegado", respuesta.Headers.Location!.PathAndQuery, StringComparison.OrdinalIgnoreCase);
+        var denegado = await cliente.GetAsync(respuesta.Headers.Location);
+        Assert.Equal(HttpStatusCode.Forbidden, denegado.StatusCode);
+    }
+
+    [Fact]
+    public async Task OperadorNoPuedeEnviarFormulariosDeAdmin_RNF11()
+    {
+        var cliente = await AyudaSesion.ClienteConSesionAsync(fabrica, AyudaSesion.CorreoOperador, AyudaSesion.ContrasenaOperador);
+        var token = await AyudaSesion.ObtenerTokenAsync(cliente, "/");
+
+        // Aunque tenga un token válido, el servidor no deja al Operador desactivar usuarios.
+        var respuesta = await cliente.PostAsync("/Admin/Usuarios?handler=CambiarEstado&id=1&activo=false",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+        Assert.StartsWith("/AccesoDenegado", respuesta.Headers.Location!.PathAndQuery, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task AdminAbrePaginasDeAdmin_YVeSusEnlaces_RF02()
+    {
+        var cliente = await AyudaSesion.ClienteConSesionAsync(fabrica, AyudaSesion.CorreoAdmin, AyudaSesion.ContrasenaAdmin);
+
+        var html = await cliente.GetStringAsync("/");
+
+        Assert.Contains("/Admin/Usuarios", html);
+        Assert.Equal(HttpStatusCode.OK, (await cliente.GetAsync("/Admin/Usuarios")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await cliente.GetAsync("/Admin/Usuarios/Editar")).StatusCode);
+    }
+
+    [Fact]
+    public async Task AdminCreaUsuarioDesdeLaWeb_YEsePuedeEntrar_HU03()
+    {
+        var admin = await AyudaSesion.ClienteConSesionAsync(fabrica, AyudaSesion.CorreoAdmin, AyudaSesion.ContrasenaAdmin);
+
+        var respuesta = await AyudaSesion.EnviarFormularioAsync(admin, "/Admin/Usuarios/Editar", new()
+        {
+            ["Entrada.Nombre"] = "Beatriz",
+            ["Entrada.Correo"] = "beatriz@invernadero.local",
+            ["Entrada.Rol"] = "Operador",
+            ["Entrada.Contrasena"] = "Beatriz123"
+        });
+
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+        Assert.Contains("beatriz@invernadero.local", await admin.GetStringAsync("/Admin/Usuarios"));
+        await AyudaSesion.ClienteConSesionAsync(fabrica, "beatriz@invernadero.local", "Beatriz123");
+    }
+
+    [Fact]
     public async Task OperadorNoVeEnlacesDeAdmin_RF02()
     {
         var cliente = await AyudaSesion.ClienteConSesionAsync(fabrica, AyudaSesion.CorreoOperador, AyudaSesion.ContrasenaOperador);
