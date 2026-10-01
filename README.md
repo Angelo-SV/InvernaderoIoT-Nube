@@ -4,7 +4,7 @@ Proyecto final del curso SC-935 Ingeniería del Software (Universidad Fidélitas
 Sistema web que monitorea y controla un invernadero de 3 zonas mediante MQTT, con dispositivos simulados
 (ESP32 en Wokwi para la Zona 1 y un simulador de consola para las zonas 2 y 3).
 
-> Estado: **Fase 3 — panel en tiempo real y detalle de zona**. Ver `docs/PLAN_DE_FASES.md` y la sección "Estado" de `CLAUDE.md`.
+> Estado: **Fase 4 — control manual, modos y motor de reglas**. Ver `docs/PLAN_DE_FASES.md` y la sección "Estado" de `CLAUDE.md`.
 
 ## Requisitos
 
@@ -41,8 +41,13 @@ tras 30 minutos sin uso (`Invernadero:MinutosSesion` en `appsettings.json`).
 | Ruta | Quién | Para qué |
 |---|---|---|
 | `/Login` | Todos | Iniciar sesión |
-| `/` (Panel) | Todos | Una tarjeta por zona en tiempo real (valores, rango ideal, conexión, modo, actuadores) y los últimos 10 eventos |
-| `/Zonas/Detalle/{id}` | Todos | Gráficas de las últimas 24 h, datos del perfil y eventos de la zona |
+| `/` (Panel) | Todos | Una tarjeta por zona en tiempo real (valores, rango ideal, conexión, modo, actuadores) con botones Encender/Apagar e interruptor Automático/Manual, y los últimos 10 eventos |
+| `/Zonas/Detalle/{id}` | Todos | Gráficas de las últimas 24 h, datos del perfil, los mismos controles y los eventos de la zona |
+
+**Reglas automáticas (zonas en modo Automático):** riego si el suelo está bajo el mínimo (dura lo que diga el perfil y
+espera antes de repetir), ventilación sobre el máximo de temperatura (se apaga 2 °C por debajo) e iluminación de
+06:00 a 18:00 si falta luz. Un riego manual se apaga solo a los 10 minutos (`Reglas:DuracionMaximaRiegoManualMin`).
+Un comando que el dispositivo no confirma en 10 s se muestra como fallido.
 | `/Admin/Usuarios` | Administrador | Crear, editar, activar/desactivar usuarios y restablecer contraseñas |
 | `/Admin/ZonasPerfiles` | Administrador | Zonas (dispositivo, perfil, caudal, activar/desactivar) y perfiles de cultivo |
 | `/Cuenta/CambiarContrasena` | Todos | Cambiar la propia contraseña (menú del usuario) |
