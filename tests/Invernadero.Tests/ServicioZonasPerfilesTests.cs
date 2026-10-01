@@ -23,7 +23,7 @@ public class ServicioZonasPerfilesTests : IAsyncLifetime
         _db = _bd.CrearContexto();
         await DatosIniciales.SembrarAsync(_db, _reloj);
         await _cache.InicializarAsync(_db);
-        _servicio = new ServicioZonasPerfiles(_db, _cache, new ServicioEventos(_db, _reloj));
+        _servicio = new ServicioZonasPerfiles(_db, _cache, new ServicioEventos(_db, _reloj), _reloj);
     }
 
     public async Task DisposeAsync()
@@ -93,6 +93,99 @@ public class ServicioZonasPerfilesTests : IAsyncLifetime
         var zona1 = _cache.ObtenerInstantaneas().Single(z => z.DispositivoId == "esp32-zona1");
         Assert.Equal(32.5, zona1.Perfil.TempMax);
         Assert.Equal(3, zona1.Perfil.DuracionRiegoMin);
+    }
+
+    // ---------------- Zonas ----------------
+
+    private async Task<int> IdPerfilAsync(string nombre) => (await BuscarPerfilAsync(nombre)).Id;
+
+    [Fact]
+    public async Task CrearZona_TieneTresActuadoresApagados_YApareceEnLaCache_HU05()
+    {
+        var datos = new DatosZona("Zona 4 · Chile", "Nueva", "sim-zona4", await IdPerfilAsync("Tomate"), 2.5);
+
+        var resultado = await _servicio.CrearZonaAsync(datos, actorId: 1);
+
+        Assert.True(resultado.Exito);
+        var zona = await _db.Zonas.AsNoTracking().Include(z => z.Actuadores).SingleAsync(z => z.DispositivoId == "sim-zona4");
+        Assert.True(zona.Activa);
+        Assert.Equal(ModoZona.Automatico, zona.Modo);
+        Assert.Equal(3, zona.Actuadores.Count);
+        Assert.All(zona.Actuadores, a => Assert.False(a.Encendido));
+        Assert.Equal(zona.Id, _cache.BuscarZonaActivaPorDispositivo("sim-zona4"));
+    }
+
+    [Theory]
+    [InlineData("zona 1 · tomate", "otro-dispositivo", nameof(DatosZona.Nombre))]
+    [InlineData("Zona nueva", "SIM-ZONA2", nameof(DatosZona.DispositivoId))]
+    public async Task NombreODispositivoRepetido_Falla_HU05(string nombre, string dispositivo, string campo)
+    {
+        var datos = new DatosZona(nombre, null, dispositivo, await IdPerfilAsync("Tomate"), 2);
+
+        var resultado = await _servicio.CrearZonaAsync(datos, 1);
+
+        Assert.False(resultado.Exito);
+        Assert.Equal(campo, resultado.Campo);
+    }
+
+    [Theory]
+    [InlineData("", 2, nameof(DatosZona.DispositivoId))]
+    [InlineData("con espacio", 2, nameof(DatosZona.DispositivoId))]
+    [InlineData("zona/5", 2, nameof(DatosZona.DispositivoId))]
+    [InlineData("sim-zona5", 0, nameof(DatosZona.CaudalLitrosPorMinuto))]
+    [InlineData("sim-zona5", 100.5, nameof(DatosZona.CaudalLitrosPorMinuto))]
+    public async Task DatosInvalidos_Fallan(string dispositivo, double caudal, string campo)
+    {
+        var datos = new DatosZona("Zona 5", null, dispositivo, await IdPerfilAsync("Tomate"), caudal);
+
+        var resultado = await _servicio.CrearZonaAsync(datos, 1);
+
+        Assert.Equal(campo, resultado.Campo);
+    }
+
+    [Fact]
+    public async Task ZonaSinPerfilValido_Falla_HU07()
+    {
+        var resultado = await _servicio.CrearZonaAsync(new DatosZona("Zona 5", null, "sim-zona5", 999, 2), 1);
+
+        Assert.False(resultado.Exito);
+        Assert.Equal(nameof(DatosZona.PerfilCultivoId), resultado.Campo);
+    }
+
+    [Fact]
+    public async Task DesactivarZona_LaQuitaDeLaCache_YSuDispositivoYaNoSeAcepta_RF08()
+    {
+        var zona3 = await _db.Zonas.AsNoTracking().SingleAsync(z => z.DispositivoId == "sim-zona3");
+
+        var resultado = await _servicio.CambiarEstadoZonaAsync(zona3.Id, activa: false, actorId: 1);
+
+        Assert.True(resultado.Exito);
+        Assert.Null(_cache.BuscarZonaActivaPorDispositivo("sim-zona3"));
+        Assert.DoesNotContain(_cache.ObtenerInstantaneas(), z => z.ZonaId == zona3.Id);
+
+        // Una lectura de ese dispositivo ahora se descarta.
+        var json = """{"dispositivoId":"sim-zona3","temperatura":22,"humedadAire":68,"humedadSuelo":55,"luz":850}""";
+        Assert.False(ValidadorLecturas.ValidarLectura("sim-zona3", json, _cache.BuscarZonaActivaPorDispositivo).EsValida);
+
+        // Al reactivarla vuelve a aceptarse.
+        await _servicio.CambiarEstadoZonaAsync(zona3.Id, activa: true, actorId: 1);
+        Assert.Equal(zona3.Id, _cache.BuscarZonaActivaPorDispositivo("sim-zona3"));
+    }
+
+    [Fact]
+    public async Task EditarZona_CambiaPerfilYDispositivo_EnLaCache_RF07_RF11()
+    {
+        var zona2 = await _db.Zonas.AsNoTracking().SingleAsync(z => z.DispositivoId == "sim-zona2");
+        var datos = new DatosZona("Zona 2 · Fresa", null, "sim-zona2b", await IdPerfilAsync("Fresa"), 3);
+
+        var resultado = await _servicio.EditarZonaAsync(zona2.Id, datos, 1);
+
+        Assert.True(resultado.Exito);
+        Assert.Null(_cache.BuscarZonaActivaPorDispositivo("sim-zona2"));
+        Assert.Equal(zona2.Id, _cache.BuscarZonaActivaPorDispositivo("sim-zona2b"));
+        var instantanea = _cache.ObtenerInstantaneas().Single(z => z.ZonaId == zona2.Id);
+        Assert.Equal("Fresa", instantanea.Perfil.Nombre);
+        Assert.Equal("Zona 2 · Fresa", instantanea.Nombre);
     }
 
     [Fact]

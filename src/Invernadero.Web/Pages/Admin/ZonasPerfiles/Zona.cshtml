@@ -1,0 +1,54 @@
+@page "{id:int?}"
+@model Invernadero.Web.Pages.Admin.ZonasPerfiles.ZonaModel
+@{
+    ViewData["Title"] = Model.EsNuevo ? "Nueva zona" : "Editar zona";
+}
+
+<h1 class="h3 mb-3">@ViewData["Title"]</h1>
+
+<div class="row">
+    <div class="col-md-8 col-lg-6">
+        <form method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <div class="mb-3">
+                <label asp-for="Entrada.Nombre" class="form-label"></label>
+                <input asp-for="Entrada.Nombre" class="form-control" placeholder="Ej.: Zona 4 · Chile" />
+                <span asp-validation-for="Entrada.Nombre" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Entrada.Descripcion" class="form-label"></label>
+                <textarea asp-for="Entrada.Descripcion" class="form-control" rows="2"></textarea>
+                <span asp-validation-for="Entrada.Descripcion" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Entrada.DispositivoId" class="form-label"></label>
+                <input asp-for="Entrada.DispositivoId" class="form-control" placeholder="Ej.: sim-zona4" />
+                <div class="form-text">Debe ser igual al que usa el dispositivo en sus topics MQTT.</div>
+                <span asp-validation-for="Entrada.DispositivoId" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Entrada.PerfilCultivoId" class="form-label"></label>
+                <select asp-for="Entrada.PerfilCultivoId" asp-items="Model.Perfiles" class="form-select">
+                    <option value="">Seleccione un perfil…</option>
+                </select>
+                <span asp-validation-for="Entrada.PerfilCultivoId" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Entrada.CaudalLitrosPorMinuto" class="form-label"></label>
+                <input asp-for="Entrada.CaudalLitrosPorMinuto" class="form-control" step="any" />
+                <div class="form-text">Se usa para estimar el consumo de agua.</div>
+                <span asp-validation-for="Entrada.CaudalLitrosPorMinuto" class="text-danger small"></span>
+            </div>
+
+            <button type="submit" class="btn btn-success">
+                <i class="bi bi-check-lg" aria-hidden="true"></i> Guardar
+            </button>
+            <a class="btn btn-outline-secondary" asp-page="Index">Cancelar</a>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

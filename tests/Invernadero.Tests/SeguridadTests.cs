@@ -124,8 +124,12 @@ public class SeguridadTests(FabricaWebPruebas fabrica) : IClassFixture<FabricaWe
         var html = await cliente.GetStringAsync("/");
 
         Assert.Contains("/Admin/Usuarios", html);
+        Assert.Contains("/Admin/ZonasPerfiles", html);
         Assert.Equal(HttpStatusCode.OK, (await cliente.GetAsync("/Admin/Usuarios")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await cliente.GetAsync("/Admin/Usuarios/Editar")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await cliente.GetAsync("/Admin/ZonasPerfiles")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await cliente.GetAsync("/Admin/ZonasPerfiles/Zona")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await cliente.GetAsync("/Admin/ZonasPerfiles/Perfil")).StatusCode);
     }
 
     [Fact]
