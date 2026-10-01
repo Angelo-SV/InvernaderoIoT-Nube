@@ -84,8 +84,12 @@ public sealed class EntornoComandos : IAsyncDisposable
         return await accion(scope.ServiceProvider.GetRequiredService<ServicioComandos>());
     }
 
-    /// <summary>Simula una lectura recibida "ahora" según el reloj simulado.</summary>
-    public Task RecibirLecturaAsync(string dispositivo, double temp = 25, double humAire = 70, double suelo = 50, double luz = 800) =>
+    /// <summary>
+    /// Simula una lectura recibida "ahora" según el reloj simulado.
+    /// Los valores por defecto están dentro del rango de los 3 perfiles (Tomate, Lechuga y Fresa),
+    /// así el motor de reglas no actúa salvo que la prueba lo provoque a propósito.
+    /// </summary>
+    public Task RecibirLecturaAsync(string dispositivo, double temp = 20, double humAire = 70, double suelo = 60, double luz = 800) =>
         Procesador.ProcesarAsync(new MensajeEntrante($"{Prefijo}/{dispositivo}/lecturas",
             string.Create(System.Globalization.CultureInfo.InvariantCulture,
                 $$"""{"dispositivoId":"{{dispositivo}}","temperatura":{{temp}},"humedadAire":{{humAire}},"humedadSuelo":{{suelo}},"luz":{{luz}}}"""),

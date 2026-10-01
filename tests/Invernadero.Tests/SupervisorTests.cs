@@ -50,7 +50,9 @@ public class SupervisorTests : IAsyncLifetime
         _supervisor = new SupervisorService(_cache, _notificador, scopes,
             Options.Create(new OpcionesReglas { SegundosSinLecturasParaDesconexion = 60 }),
             _reloj, NullLogger<SupervisorService>.Instance);
+        // La lectura de prueba es "normal", así que el motor de reglas no envía comandos.
         _procesador = new ProcesadorMensajesService(Channel.CreateUnbounded<MensajeEntrante>(), scopes, _cache, _notificador,
+            new HoraCostaRica(Options.Create(new OpcionesInvernadero())), Options.Create(new OpcionesReglas()),
             Options.Create(new OpcionesMqtt { PrefijoTopics = Prefijo }), NullLogger<ProcesadorMensajesService>.Instance);
     }
 

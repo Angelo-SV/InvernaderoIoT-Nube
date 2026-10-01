@@ -14,14 +14,17 @@ namespace Invernadero.Web.Servicios;
 /// - Lectura: valida, guarda y actualiza la caché (RF-14, RF-15, RF-16, RN-04, RN-23).
 /// - Estado: guarda los cambios de los actuadores y los periodos de riego (RF-17).
 /// Un mensaje con error nunca detiene el servicio (RNF-15).
+/// - Zona en modo Automático: evalúa las reglas con cada lectura y envía los comandos (RF-32).
 /// Cada cambio se envía al navegador en tiempo real (RF-21).
-/// En fases siguientes aquí se agregan las reglas (Fase 4) y las alertas (Fase 5).
+/// En la Fase 5 aquí se agregan las alertas.
 /// </summary>
 public class ProcesadorMensajesService(
     Channel<MensajeEntrante> cola,
     IServiceScopeFactory scopeFactory,
     EstadoZonasCache cache,
     INotificadorTiempoReal notificador,
+    HoraCostaRica hora,
+    IOptions<OpcionesReglas> opcionesReglas,
     IOptions<OpcionesMqtt> opcionesMqtt,
     ILogger<ProcesadorMensajesService> logger) : BackgroundService
 {
@@ -122,10 +125,55 @@ public class ProcesadorMensajesService(
                 await eventos.RegistrarAsync(TipoEvento.Conexion, $"{zona.Nombre} volvió a estar en línea.", zonaId: zona.ZonaId, ct: ct);
                 logger.LogInformation("{Zona} volvió a estar en línea.", zona.Nombre);
             }
+
+            // Reglas automáticas (RF-32). En modo Manual el motor no decide nada (RN-11);
+            // al volver a Automático, actúa con esta misma siguiente lectura (RN-12).
+            await EvaluarReglasAsync(zona.ZonaId, mensaje.RecibidoUtc, ct);
         }
 
         logger.LogDebug("Lectura guardada de {Dispositivo}: T={Temperatura} HA={HumedadAire} HS={HumedadSuelo} L={Luz}",
             dispositivoId, lectura.Temperatura, lectura.HumedadAire, lectura.HumedadSuelo, lectura.Luz);
+    }
+
+    /// <summary>
+    /// Ejecuta el motor de reglas con el estado actual de la zona y envía cada decisión
+    /// como comando automático, con su regla y valor para la bitácora (RN-05, RN-06).
+    /// </summary>
+    private async Task EvaluarReglasAsync(int zonaId, DateTime ahoraUtc, CancellationToken ct)
+    {
+        var zona = cache.ObtenerInstantanea(zonaId);
+        if (zona?.UltimaLectura is null || zona.Modo != ModoZona.Automatico)
+        {
+            return;
+        }
+
+        var entrada = new EntradaReglas(
+            zona.Modo,
+            zona.Perfil,
+            zona.UltimaLectura,
+            zona.Actuadores.ToDictionary(a => a.Tipo, a => new EstadoActuadorReglas(a.Encendido, a.EstaPendiente)),
+            zona.UltimoFinRiegoUtc,
+            ahoraUtc,
+            TimeOnly.FromDateTime(hora.DesdeUtc(ahoraUtc)), // la franja de luz es en hora de Costa Rica (N9)
+            opcionesReglas.Value);
+
+        var decisiones = MotorReglas.Evaluar(entrada);
+        if (decisiones.Count == 0)
+        {
+            return;
+        }
+
+        using var scope = scopeFactory.CreateScope();
+        var comandos = scope.ServiceProvider.GetRequiredService<ServicioComandos>();
+        foreach (var decision in decisiones)
+        {
+            var resultado = await comandos.EnviarAsync(zonaId, decision.Actuador, decision.Encender, OrigenAccion.Automatica,
+                regla: decision.Regla, valor: decision.ValorObservado, motivo: decision.Motivo, ct: ct);
+            if (!resultado.Exito)
+            {
+                logger.LogWarning("La regla {Regla} no pudo actuar en {Zona}: {Error}", decision.Regla, zona.Nombre, resultado.Error);
+            }
+        }
     }
 
     private async Task ProcesarEstadoAsync(string dispositivoId, MensajeEntrante mensaje, CancellationToken ct)

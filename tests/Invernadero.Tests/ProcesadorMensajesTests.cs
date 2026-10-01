@@ -24,6 +24,7 @@ public class ProcesadorMensajesTests : IAsyncLifetime
     private readonly EstadoZonasCache _cache = new();
     private readonly DateTime _ahoraUtc = new(2026, 9, 29, 18, 0, 0, DateTimeKind.Utc);
     private readonly NotificadorFalso _notificador = new();
+    private readonly PublicadorFalso _publicador = new();
     private ServiceProvider _servicios = null!;
     private ProcesadorMensajesService _procesador = null!;
 
@@ -34,7 +35,14 @@ public class ProcesadorMensajesTests : IAsyncLifetime
         coleccion.AddSingleton<TimeProvider>(new FakeTimeProvider(_ahoraUtc));
         coleccion.AddSingleton(_cache);
         coleccion.AddSingleton<INotificadorTiempoReal>(_notificador);
+        coleccion.AddSingleton<IPublicadorComandos>(_publicador);
+        coleccion.AddSingleton(Options.Create(new OpcionesReglas()));
+        coleccion.AddSingleton(Options.Create(new OpcionesMqtt { PrefijoTopics = Prefijo }));
+        coleccion.AddSingleton(Options.Create(new OpcionesInvernadero()));
+        coleccion.AddSingleton<HoraCostaRica>();
+        coleccion.AddSingleton(typeof(Microsoft.Extensions.Logging.ILogger<>), typeof(NullLogger<>));
         coleccion.AddScoped<ServicioEventos>();
+        coleccion.AddScoped<ServicioComandos>();
         _servicios = coleccion.BuildServiceProvider();
 
         using (var db = _bd.CrearContexto())
@@ -43,13 +51,8 @@ public class ProcesadorMensajesTests : IAsyncLifetime
             await _cache.InicializarAsync(db);
         }
 
-        _procesador = new ProcesadorMensajesService(
-            Channel.CreateUnbounded<MensajeEntrante>(),
-            _servicios.GetRequiredService<IServiceScopeFactory>(),
-            _cache,
-            _notificador,
-            Options.Create(new OpcionesMqtt { PrefijoTopics = Prefijo }),
-            NullLogger<ProcesadorMensajesService>.Instance);
+        _procesador = ActivatorUtilities.CreateInstance<ProcesadorMensajesService>(_servicios,
+            Channel.CreateUnbounded<MensajeEntrante>(), _servicios.GetRequiredService<IServiceScopeFactory>());
     }
 
     public async Task DisposeAsync()
