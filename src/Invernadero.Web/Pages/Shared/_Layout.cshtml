@@ -12,25 +12,71 @@
 </head>
 <body>
     <header>
-        @* Barra superior. El menú (un solo nivel), el badge de alertas y el menú de usuario se agregan en fases siguientes. *@
-        <nav class="navbar navbar-expand-sm navbar-dark barra-invernadero mb-3">
+        @* Barra superior con menú de un solo nivel (RNF-01). Los enlaces de Admin solo se ven con ese rol,
+           pero la protección real está en el servidor (RNF-11). El badge de alertas llega en la Fase 5. *@
+        <nav class="navbar navbar-expand-md navbar-dark barra-invernadero mb-3">
             <div class="container">
                 <a class="navbar-brand" asp-area="" asp-page="/Index">
                     <i class="bi bi-flower1" aria-hidden="true"></i> Invernadero Inteligente
                 </a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Mostrar u ocultar el menú">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                    </ul>
-                </div>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menuPrincipal" aria-controls="menuPrincipal"
+                            aria-expanded="false" aria-label="Mostrar u ocultar el menú">
+                        <span class="navbar-toggler-icon"></span>
+                    </button>
+                    <div class="collapse navbar-collapse" id="menuPrincipal">
+                        <ul class="navbar-nav me-auto">
+                            <li class="nav-item">
+                                <a class="nav-link" asp-page="/Index"><i class="bi bi-grid" aria-hidden="true"></i> Panel</a>
+                            </li>
+                            @if (User.IsInRole("Administrador"))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link" asp-page="/Admin/ZonasPerfiles/Index"><i class="bi bi-diagram-3" aria-hidden="true"></i> Zonas y perfiles</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" asp-page="/Admin/Usuarios/Index"><i class="bi bi-people" aria-hidden="true"></i> Usuarios</a>
+                                </li>
+                            }
+                        </ul>
+                        <ul class="navbar-nav">
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="bi bi-person-circle" aria-hidden="true"></i> @User.Identity?.Name
+                                </a>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li><span class="dropdown-item-text small text-muted">Rol: @User.ObtenerRol()</span></li>
+                                    <li>
+                                        <a class="dropdown-item" asp-page="/Cuenta/CambiarContrasena">
+                                            <i class="bi bi-key" aria-hidden="true"></i> Cambiar contraseña
+                                        </a>
+                                    </li>
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li>
+                                        <form method="post" asp-page="/Logout">
+                                            <button type="submit" class="dropdown-item">
+                                                <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Cerrar sesión
+                                            </button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </li>
+                        </ul>
+                    </div>
+                }
             </div>
         </nav>
     </header>
     <div class="container">
         <main role="main" class="pb-3">
+            @if (TempData["Mensaje"] is string mensaje)
+            {
+                <div class="alert alert-success alert-dismissible" role="status">
+                    <i class="bi bi-check-circle-fill" aria-hidden="true"></i> @mensaje
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+                </div>
+            }
             @RenderBody()
         </main>
     </div>

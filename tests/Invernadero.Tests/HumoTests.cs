@@ -1,26 +1,19 @@
-﻿using Invernadero.Web.Configuracion;
+using Invernadero.Web.Configuracion;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace Invernadero.Tests;
 
 /// <summary>
-/// Pruebas de humo de la Fase 0: la aplicaciÃ³n arranca, responde en espaÃ±ol
-/// y lee la configuraciÃ³n de appsettings.json.
+/// Pruebas de humo: la aplicación arranca, responde en español
+/// y lee la configuración de appsettings.json.
 /// </summary>
-public class HumoTests : IClassFixture<FabricaWebPruebas>
+public class HumoTests(FabricaWebPruebas fabrica) : IClassFixture<FabricaWebPruebas>
 {
-    private readonly FabricaWebPruebas _fabrica;
-
-    public HumoTests(FabricaWebPruebas fabrica)
-    {
-        _fabrica = fabrica;
-    }
-
     [Fact]
-    public async Task PaginaDeInicio_RespondeEnEspanol_Fase0()
+    public async Task PaginaDeInicio_RespondeEnEspanol_ConSesion()
     {
-        var cliente = _fabrica.CreateClient();
+        var cliente = await AyudaSesion.ClienteConSesionAsync(fabrica, AyudaSesion.CorreoOperador, AyudaSesion.ContrasenaOperador);
 
         var respuesta = await cliente.GetAsync("/");
 
@@ -33,7 +26,7 @@ public class HumoTests : IClassFixture<FabricaWebPruebas>
     [Fact]
     public async Task PaginaDiagnostico_MuestraLasZonasIniciales_Fase1()
     {
-        var cliente = _fabrica.CreateClient();
+        var cliente = await AyudaSesion.ClienteConSesionAsync(fabrica, AyudaSesion.CorreoOperador, AyudaSesion.ContrasenaOperador);
 
         var html = await cliente.GetStringAsync("/Diagnostico");
 
@@ -45,8 +38,8 @@ public class HumoTests : IClassFixture<FabricaWebPruebas>
     [Fact]
     public void Configuracion_SeLeeDeAppsettings_Fase0()
     {
-        var reglas = _fabrica.Services.GetRequiredService<IOptions<OpcionesReglas>>().Value;
-        var mqtt = _fabrica.Services.GetRequiredService<IOptions<OpcionesMqtt>>().Value;
+        var reglas = fabrica.Services.GetRequiredService<IOptions<OpcionesReglas>>().Value;
+        var mqtt = fabrica.Services.GetRequiredService<IOptions<OpcionesMqtt>>().Value;
 
         Assert.Equal(new TimeOnly(6, 0), reglas.HoraInicioLuz);
         Assert.Equal(new TimeOnly(18, 0), reglas.HoraFinLuz);

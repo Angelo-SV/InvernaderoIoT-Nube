@@ -12,4 +12,7 @@ public class OpcionesInvernadero
 
     /// <summary>Respaldo con el nombre de Windows, por si el sistema no reconoce el nombre IANA (RNF-19).</summary>
     public string ZonaHorariaWindows { get; set; } = "Central America Standard Time";
+
+    /// <summary>Minutos de inactividad tras los cuales la sesión expira (se renueva con cada uso).</summary>
+    public int MinutosSesion { get; set; } = 30;
 }

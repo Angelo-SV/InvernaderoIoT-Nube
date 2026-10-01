@@ -1,0 +1,43 @@
+@page
+@model LoginModel
+@{
+    ViewData["Title"] = "Iniciar sesión";
+}
+
+<div class="row justify-content-center">
+    <div class="col-sm-8 col-md-6 col-lg-4">
+        <div class="card mt-4">
+            <div class="card-body">
+                <h1 class="h4 mb-3">
+                    <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> Iniciar sesión
+                </h1>
+
+                @if (Model.Error is not null)
+                {
+                    <div class="alert alert-danger" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> @Model.Error
+                    </div>
+                }
+
+                <form method="post">
+                    <input type="hidden" asp-for="ReturnUrl" />
+                    <div class="mb-3">
+                        <label asp-for="Entrada.Correo" class="form-label"></label>
+                        <input asp-for="Entrada.Correo" class="form-control" autocomplete="username" autofocus />
+                        <span asp-validation-for="Entrada.Correo" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Entrada.Contrasena" class="form-label"></label>
+                        <input asp-for="Entrada.Contrasena" class="form-control" autocomplete="current-password" />
+                        <span asp-validation-for="Entrada.Contrasena" class="text-danger small"></span>
+                    </div>
+                    <button type="submit" class="btn btn-success w-100">Entrar</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

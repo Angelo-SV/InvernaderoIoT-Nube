@@ -1,9 +1,18 @@
 using Invernadero.Web.Configuracion;
 using Invernadero.Web.Datos;
+using Invernadero.Web.Dominio;
 using Invernadero.Web.Mqtt;
 using Invernadero.Web.Servicios;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Localization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.WebEncoders;
 using MQTTnet;
+using System.Text.Encodings.Web;
+using System.Text.Unicode;
 using System.Threading.Channels;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -43,7 +52,56 @@ builder.Services.AddHostedService<IngestaMqttService>();
 builder.Services.AddSingleton<ProcesadorMensajesService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ProcesadorMensajesService>());
 
-builder.Services.AddRazorPages();
+// ----- Seguridad (RNF-09 a RNF-13, ESPECIFICACION_TECNICA.md §6) -----
+
+// Contraseñas con hash (RNF-09) y servicios de usuarios y bitácora.
+builder.Services.AddSingleton<IPasswordHasher<Usuario>, PasswordHasher<Usuario>>();
+builder.Services.AddScoped<ServicioUsuarios>();
+builder.Services.AddScoped<ServicioEventos>();
+
+// Sesión con cookie (sin ASP.NET Core Identity).
+var minutosSesion = builder.Configuration.GetSection(OpcionesInvernadero.Seccion).Get<OpcionesInvernadero>()?.MinutosSesion ?? 30;
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(opciones =>
+    {
+        opciones.LoginPath = "/Login";
+        opciones.AccessDeniedPath = "/AccesoDenegado";
+        opciones.ExpireTimeSpan = TimeSpan.FromMinutes(minutosSesion);
+        opciones.SlidingExpiration = true;
+        opciones.Cookie.Name = "Invernadero.Sesion";
+        opciones.Cookie.HttpOnly = true;
+        opciones.Cookie.SameSite = SameSiteMode.Strict;
+        // En cada solicitud se confirma que el usuario siga activo y con el mismo rol.
+        opciones.Events.OnValidatePrincipal = ValidacionSesion.ValidarAsync;
+    });
+
+builder.Services.AddAuthorization(opciones =>
+{
+    // Todas las páginas exigen sesión, salvo las marcadas como anónimas (RNF-10).
+    opciones.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+    opciones.AddPolicy("SoloAdministrador", politica => politica.RequireRole(nameof(Rol.Administrador)));
+});
+
+builder.Services.AddRazorPages(opciones =>
+    {
+        // La carpeta /Admin solo la abre el Administrador, validado en el servidor (RN-20, RNF-11).
+        opciones.Conventions.AuthorizeFolder("/Admin", "SoloAdministrador");
+        opciones.Conventions.AllowAnonymousToPage("/Login");
+        opciones.Conventions.AllowAnonymousToPage("/AccesoDenegado");
+        opciones.Conventions.AllowAnonymousToPage("/Error");
+
+        // Ninguna página se guarda en caché: al cerrar sesión, "atrás" no muestra datos (HU-02.2).
+        opciones.Conventions.ConfigureFilter(new ResponseCacheAttribute
+        {
+            NoStore = true,
+            Location = ResponseCacheLocation.None
+        });
+    })
+    .AddMvcOptions(CulturaYMensajes.TraducirMensajes);
+
+// Las letras del español (tildes, ñ, °) se escriben tal cual en el HTML en vez de "&#xF1;".
+builder.Services.Configure<WebEncoderOptions>(opciones =>
+    opciones.TextEncoderSettings = new TextEncoderSettings(UnicodeRanges.BasicLatin, UnicodeRanges.Latin1Supplement));
 
 var app = builder.Build();
 
@@ -58,8 +116,19 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+// Español de Costa Rica con punto decimal para toda la aplicación (RNF-02).
+var cultura = CulturaYMensajes.CrearCultura();
+app.UseRequestLocalization(opciones =>
+{
+    opciones.DefaultRequestCulture = new RequestCulture(cultura);
+    opciones.SupportedCultures = [cultura];
+    opciones.SupportedUICultures = [cultura];
+    opciones.RequestCultureProviders.Clear(); // siempre la misma cultura, sin importar el navegador
+});
+
 app.UseRouting();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets();
