@@ -1,0 +1,72 @@
+@page "{id:int}"
+@model Invernadero.Web.Pages.Zonas.DetalleModel
+@{
+    var z = Model.Zona;
+    var p = z.Perfil;
+    ViewData["Title"] = z.Nombre;
+    ViewData["MaximoEventos"] = Invernadero.Web.Pages.Zonas.DetalleModel.CantidadEventos;
+    ViewData["ZonaFiltro"] = z.ZonaId;
+    var graficas = new[]
+    {
+        (Clave: "temperatura", Titulo: "Temperatura (°C)", Icono: "bi-thermometer-half"),
+        (Clave: "humedadAire", Titulo: "Humedad del aire (%)", Icono: "bi-cloud-drizzle"),
+        (Clave: "humedadSuelo", Titulo: "Humedad del suelo (%)", Icono: "bi-moisture"),
+        (Clave: "luz", Titulo: "Luz (lx)", Icono: "bi-brightness-high")
+    };
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <a asp-page="/Index" class="small"><i class="bi bi-chevron-left" aria-hidden="true"></i> Volver al panel</a>
+        <h1 class="h3 mb-0">@z.Nombre</h1>
+    </div>
+    <span id="estado-tiempo-real" class="small text-muted" role="status"></span>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-4">
+        @{ ViewData["MostrarEnlaceDetalle"] = false; }
+        <partial name="_TarjetaZona" model="z" view-data="ViewData" />
+
+        <div class="card mt-3">
+            <div class="card-header"><i class="bi bi-flower2" aria-hidden="true"></i> Perfil: @p.Nombre</div>
+            <ul class="list-group list-group-flush small">
+                <li class="list-group-item d-flex justify-content-between"><span>Temperatura</span><span>@p.TempMin.ToString("0.#") – @p.TempMax.ToString("0.#") °C</span></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Humedad del aire</span><span>@p.HumAireMin.ToString("0.#") – @p.HumAireMax.ToString("0.#") %</span></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Humedad del suelo</span><span>@p.HumSueloMin.ToString("0.#") – @p.HumSueloMax.ToString("0.#") %</span></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Luz</span><span>@p.LuzMin.ToString("#,0") – @p.LuzMax.ToString("#,0") lx</span></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Riego automático</span><span>@p.DuracionRiegoMin min, espera @p.EsperaRiegoMin min</span></li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <h2 class="h5">Últimas 24 horas <small class="text-muted fw-normal">(promedios cada 5 minutos)</small></h2>
+        <div id="graficas" data-url="@Url.Page("Detalle", "Datos", new { id = z.ZonaId })">
+            <div id="aviso-graficas" class="alert alert-secondary small d-none" role="status"></div>
+            <div class="row row-cols-1 row-cols-md-2 g-3">
+                @foreach (var g in graficas)
+                {
+                    <div class="col">
+                        <div class="card">
+                            <div class="card-header small"><i class="bi @g.Icono" aria-hidden="true"></i> @g.Titulo</div>
+                            <div class="card-body contenedor-grafica">
+                                <canvas id="grafica-@g.Clave" aria-label="Gráfica de @g.Titulo en las últimas 24 horas" role="img"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <h2 class="h5 mt-4"><i class="bi bi-clock-history" aria-hidden="true"></i> Últimos eventos de la zona</h2>
+        <partial name="_UltimosEventos" model="Model.Eventos" view-data="ViewData" />
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/signalr/signalr.min.js"></script>
+    <script src="~/lib/chartjs/chart.umd.min.js"></script>
+    <script src="~/js/panel.js" asp-append-version="true"></script>
+    <script src="~/js/zona.js" asp-append-version="true"></script>
+}
