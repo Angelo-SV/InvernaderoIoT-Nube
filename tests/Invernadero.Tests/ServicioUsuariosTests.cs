@@ -128,6 +128,39 @@ public class ServicioUsuariosTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CambiarContrasena_ConActualIncorrecta_Falla_HU21()
+    {
+        var operador = await BuscarAsync("operador@invernadero.local");
+
+        var resultado = await _servicio.CambiarContrasenaAsync(operador.Id, "Equivocada1", "NuevaClave1");
+
+        Assert.False(resultado.Exito);
+        Assert.NotNull(await _servicio.ValidarCredencialesAsync(operador.Correo, "Operador123!"));
+    }
+
+    [Fact]
+    public async Task CambiarContrasena_NuevaCorta_Falla_HU21()
+    {
+        var operador = await BuscarAsync("operador@invernadero.local");
+
+        var resultado = await _servicio.CambiarContrasenaAsync(operador.Id, "Operador123!", "corta");
+
+        Assert.False(resultado.Exito);
+    }
+
+    [Fact]
+    public async Task CambiarContrasena_Correcta_FuncionaYLaAnteriorDejaDeServir_HU21()
+    {
+        var operador = await BuscarAsync("operador@invernadero.local");
+
+        var resultado = await _servicio.CambiarContrasenaAsync(operador.Id, "Operador123!", "NuevaClave1");
+
+        Assert.True(resultado.Exito);
+        Assert.Null(await _servicio.ValidarCredencialesAsync(operador.Correo, "Operador123!"));
+        Assert.NotNull(await _servicio.ValidarCredencialesAsync(operador.Correo, "NuevaClave1"));
+    }
+
+    [Fact]
     public async Task CadaCambio_QuedaEnLaBitacora()
     {
         await _servicio.CrearAsync(new DatosUsuario("Ana", "ana@invernadero.local", Rol.Operador, "Ana12345"), actorId: 1);

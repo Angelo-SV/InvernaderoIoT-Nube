@@ -1,0 +1,41 @@
+@page
+@model Invernadero.Web.Pages.Cuenta.CambiarContrasenaModel
+@{
+    ViewData["Title"] = "Cambiar contraseña";
+}
+
+<h1 class="h3 mb-3"><i class="bi bi-key" aria-hidden="true"></i> Cambiar contraseña</h1>
+
+<div class="row">
+    <div class="col-md-8 col-lg-5">
+        <form method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <div class="mb-3">
+                <label asp-for="Entrada.Actual" class="form-label"></label>
+                <input asp-for="Entrada.Actual" class="form-control" autocomplete="current-password" />
+                <span asp-validation-for="Entrada.Actual" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Entrada.Nueva" class="form-label"></label>
+                <input asp-for="Entrada.Nueva" class="form-control" autocomplete="new-password" />
+                <div class="form-text">Mínimo 8 caracteres.</div>
+                <span asp-validation-for="Entrada.Nueva" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Entrada.Confirmacion" class="form-label"></label>
+                <input asp-for="Entrada.Confirmacion" class="form-control" autocomplete="new-password" />
+                <span asp-validation-for="Entrada.Confirmacion" class="text-danger small"></span>
+            </div>
+
+            <button type="submit" class="btn btn-success">
+                <i class="bi bi-check-lg" aria-hidden="true"></i> Cambiar contraseña
+            </button>
+            <a class="btn btn-outline-secondary" asp-page="/Index">Cancelar</a>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

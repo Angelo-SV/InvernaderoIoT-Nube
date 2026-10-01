@@ -144,6 +144,38 @@ public class ServicioUsuarios(
         return ResultadoOperacion.Ok();
     }
 
+    /// <summary>
+    /// Cada usuario cambia su propia contraseña (RF-05, HU-21):
+    /// debe escribir la actual y la nueva debe tener al menos 8 caracteres.
+    /// </summary>
+    public async Task<ResultadoOperacion> CambiarContrasenaAsync(
+        int usuarioId, string actual, string nueva, CancellationToken ct = default)
+    {
+        var usuario = await db.Usuarios.SingleOrDefaultAsync(u => u.Id == usuarioId && u.Activo, ct);
+        if (usuario is null)
+        {
+            return ResultadoOperacion.Falla("El usuario no existe o está inactivo.");
+        }
+
+        if (hasher.VerifyHashedPassword(usuario, usuario.HashContrasena, actual) == PasswordVerificationResult.Failed)
+        {
+            return ResultadoOperacion.Falla("La contraseña actual no es correcta.", "Actual");
+        }
+
+        if (string.IsNullOrEmpty(nueva) || nueva.Length < LongitudMinimaContrasena)
+        {
+            return ResultadoOperacion.Falla(
+                $"La nueva contraseña debe tener al menos {LongitudMinimaContrasena} caracteres.", "Nueva");
+        }
+
+        usuario.HashContrasena = hasher.HashPassword(usuario, nueva);
+        await db.SaveChangesAsync(ct);
+
+        await eventos.RegistrarAsync(TipoEvento.CambioConfiguracion,
+            $"{usuario.Nombre} cambió su contraseña.", usuarioId: usuario.Id, ct: ct);
+        return ResultadoOperacion.Ok();
+    }
+
     /// <summary>Los correos se guardan sin espacios y en minúsculas, para que sean únicos sin distinguir mayúsculas.</summary>
     public static string NormalizarCorreo(string correo) => correo.Trim().ToLowerInvariant();
 
