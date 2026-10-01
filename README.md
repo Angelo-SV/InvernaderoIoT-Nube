@@ -4,7 +4,7 @@ Proyecto final del curso SC-935 Ingeniería del Software (Universidad Fidélitas
 Sistema web que monitorea y controla un invernadero de 3 zonas mediante MQTT, con dispositivos simulados
 (ESP32 en Wokwi para la Zona 1 y un simulador de consola para las zonas 2 y 3).
 
-> Estado: **Fase 1 — datos, ingesta MQTT, simulador y firmware**. Ver `docs/PLAN_DE_FASES.md` y la sección "Estado" de `CLAUDE.md`.
+> Estado: **Fase 2 — autenticación, usuarios, zonas y perfiles**. Ver `docs/PLAN_DE_FASES.md` y la sección "Estado" de `CLAUDE.md`.
 
 ## Requisitos
 
@@ -33,8 +33,18 @@ Para usar HTTPS (`--launch-profile https`), confíe primero en el certificado de
 (SQLite) y carga los datos iniciales (3 zonas, 3 perfiles, 2 usuarios). Para empezar desde cero, detenga la web
 y borre `invernadero.db`, `invernadero.db-shm` e `invernadero.db-wal`.
 
-**Página de diagnóstico (temporal, solo desarrollo):** http://localhost:5209/Diagnostico muestra la conexión al
-broker, el estado de cada zona y las últimas 20 lecturas.
+**Inicio de sesión:** todas las páginas piden iniciar sesión (ver "Usuarios de desarrollo"). La sesión expira
+tras 30 minutos sin uso (`Invernadero:MinutosSesion` en `appsettings.json`).
+
+**Pantallas disponibles:**
+
+| Ruta | Quién | Para qué |
+|---|---|---|
+| `/Login` | Todos | Iniciar sesión |
+| `/Admin/Usuarios` | Administrador | Crear, editar, activar/desactivar usuarios y restablecer contraseñas |
+| `/Admin/ZonasPerfiles` | Administrador | Zonas (dispositivo, perfil, caudal, activar/desactivar) y perfiles de cultivo |
+| `/Cuenta/CambiarContrasena` | Todos | Cambiar la propia contraseña (menú del usuario) |
+| `/Diagnostico` | Todos (temporal, solo desarrollo) | Conexión al broker, estado de cada zona y últimas 20 lecturas |
 
 ### Simulador (zonas 2 y 3)
 
@@ -61,7 +71,7 @@ Conéctese a `broker.hivemq.com`, puerto `1883`, y revise el tema `fidelitas-sc9
 
 ## Usuarios de desarrollo
 
-Se crean automáticamente a partir de la Fase 2 (solo para desarrollo):
+Se crean automáticamente con la base de datos (solo para desarrollo):
 
 | Correo | Contraseña | Rol |
 |---|---|---|
