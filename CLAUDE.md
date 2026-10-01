@@ -130,7 +130,7 @@ Prefijo de topics por defecto: `fidelitas-sc935-invernadero` (configurable; debe
 - [x] Fase 0 — Esqueleto de la solución
 - [x] Fase 1 — Datos + ingesta MQTT + simulador + firmware *(verificada: lecturas del simulador y de Wokwi, JSON inválido, comando → estado y reconexión tras cortar internet.)*
 - [x] Fase 2 — Autenticación, usuarios, zonas y perfiles
-- [ ] Fase 3 — Panel en tiempo real y detalle de zona
+- [x] Fase 3 — Panel en tiempo real y detalle de zona
 - [ ] Fase 4 — Control manual, modos y motor de reglas
 - [ ] Fase 5 — Alertas
 - [ ] Fase 6 — Reportes, CSV, consumo de agua y riego programado
@@ -149,4 +149,5 @@ Prefijo de topics por defecto: `fidelitas-sc935-invernadero` (configurable; debe
 - Las clases de opciones viven en `src/Invernadero.Web/Configuracion/`.
 - **Fase 1:** la `FechaUtc` de una lectura es la hora de recepción en el servidor; las migraciones se aplican solas al arrancar; mientras no existan comandos propios (Fase 4), un `PeriodoRiego` abierto por un estado tiene origen `Manual`; `EstadoZonasCache` solo tiene los campos de la Fase 1 (los de comandos pendientes llegan en la Fase 4); `HoraCostaRica` (Servicios) convierte UTC a hora local para la UI.
 - **Fase 2:** la cookie se valida en cada solicitud (`ValidacionSesion`): un usuario desactivado o con otro rol queda fuera de inmediato. Cultura `es-CR` con **punto decimal** (`CulturaYMensajes`) y letras del español sin codificar en el HTML. "Restablecer contraseña" = campo opcional al editar un usuario. Límites: contraseña ≥ 8, riego 1–60 min, espera 0–1440 min, caudal (0, 100] L/min; el `DispositivoId` solo admite letras, números, `-` y `_` (va dentro de los topics). Perfiles y zonas no se borran. `ServicioEventos` ya existe (solo guarda; la notificación por SignalR llega en la Fase 3). Las páginas de Admin devuelven errores de negocio con `ResultadoOperacion` y mensajes con `TempData["Mensaje"]`/`TempData["Error"]`.
+- **Fase 3:** `INotificadorTiempoReal` (con `NotificadorFalso` en pruebas) envía `lectura`, `estadoZona`, `actuador` y `evento`; en `lectura`, `fueraDeRango` viaja como `"normal" | "bajo" | "alto"` (no booleano) para mostrar la dirección. Los textos de estados están en `TextosInterfaz`. Las gráficas del Detalle se recargan cada 5 min (la tarjeta sí es en vivo). "Últimos eventos" incluye todos los tipos. Las tarjetas (`_TarjetaZona`) y la lista de eventos (`_UltimosEventos`) son partials compartidos por Panel y Detalle; `panel.js` sirve a ambos. `/Diagnostico` se eliminó. Los mensajes de commit con comillas dobles se escriben con `git commit -F archivo` (PowerShell 5.1 rompe esos argumentos).
 - Versiones fijadas: MQTTnet 5.2.0.1603, EF Core 10.0.12, Mvc.Testing 10.0.12, TimeProvider.Testing 10.10.0, xUnit 2.9.3.
