@@ -65,6 +65,7 @@ builder.Services.AddSingleton<IPasswordHasher<Usuario>, PasswordHasher<Usuario>>
 builder.Services.AddScoped<ServicioUsuarios>();
 builder.Services.AddScoped<ServicioEventos>();
 builder.Services.AddScoped<ServicioZonasPerfiles>();
+builder.Services.AddScoped<ConsultaEventos>();
 
 // Sesión con cookie (sin ASP.NET Core Identity).
 var minutosSesion = builder.Configuration.GetSection(OpcionesInvernadero.Seccion).Get<OpcionesInvernadero>()?.MinutosSesion ?? 30;

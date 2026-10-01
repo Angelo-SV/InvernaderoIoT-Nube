@@ -14,7 +14,7 @@ public class SeguridadTests(FabricaWebPruebas fabrica) : IClassFixture<FabricaWe
 {
     [Theory]
     [InlineData("/")]
-    [InlineData("/Diagnostico")]
+    [InlineData("/Zonas/Detalle/1")]
     [InlineData("/Admin/Usuarios")]
     public async Task Anonimo_EsRedirigidoAlLogin_RNF10(string url)
     {

@@ -1,0 +1,22 @@
+@model IReadOnlyList<Invernadero.Web.Servicios.FilaEvento>
+@*
+    Lista "Últimos eventos" (RF-24). panel.js agrega los nuevos arriba en tiempo real.
+    El atributo data-zona-filtro (opcional) hace que solo se agreguen los eventos de esa zona (Detalle).
+*@
+<ul class="list-group" id="ultimos-eventos" data-maximo="@ViewData["MaximoEventos"]" data-zona-filtro="@ViewData["ZonaFiltro"]">
+    @if (Model.Count == 0)
+    {
+        <li class="list-group-item small text-muted" data-vacio>Aún no hay eventos.</li>
+    }
+    @foreach (var e in Model)
+    {
+        <li class="list-group-item small">
+            <span class="text-muted">@e.FechaLocal</span>
+            @if (e.ZonaNombre is not null)
+            {
+                <span class="fw-semibold">· @e.ZonaNombre</span>
+            }
+            · @e.Descripcion
+        </li>
+    }
+</ul>

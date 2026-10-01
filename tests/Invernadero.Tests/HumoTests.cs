@@ -24,15 +24,13 @@ public class HumoTests(FabricaWebPruebas fabrica) : IClassFixture<FabricaWebPrue
     }
 
     [Fact]
-    public async Task PaginaDiagnostico_MuestraLasZonasIniciales_Fase1()
+    public async Task PaginaDiagnostico_YaNoExiste_Fase3()
     {
         var cliente = await AyudaSesion.ClienteConSesionAsync(fabrica, AyudaSesion.CorreoOperador, AyudaSesion.ContrasenaOperador);
 
-        var html = await cliente.GetStringAsync("/Diagnostico");
+        var respuesta = await cliente.GetAsync("/Diagnostico");
 
-        Assert.Contains("esp32-zona1", html);
-        Assert.Contains("sim-zona2", html);
-        Assert.Contains("sim-zona3", html);
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, respuesta.StatusCode);
     }
 
     [Fact]

@@ -1,0 +1,103 @@
+@model InstantaneaZona
+@using Invernadero.Web.Dominio
+@inject HoraCostaRica Hora
+@*
+    Tarjeta de una zona (RF-20, HU-08). La usan el Panel y el Detalle de zona.
+    Los elementos con data-zona / data-campo / data-variable / data-actuador los actualiza panel.js
+    en tiempo real (RF-21). Cada estado lleva ícono + texto, nunca solo color (RNF-03, RNF-05).
+*@
+@{
+    var z = Model;
+    var p = z.Perfil;
+    var l = z.UltimaLectura;
+    var variables = new[]
+    {
+        (Clave: "temperatura", Nombre: "Temperatura", Icono: "bi-thermometer-half", Unidad: "°C", Formato: "0.0", Valor: l?.Temperatura, Min: p.TempMin, Max: p.TempMax),
+        (Clave: "humedadAire", Nombre: "Humedad del aire", Icono: "bi-cloud-drizzle", Unidad: "%", Formato: "0.0", Valor: l?.HumedadAire, Min: p.HumAireMin, Max: p.HumAireMax),
+        (Clave: "humedadSuelo", Nombre: "Humedad del suelo", Icono: "bi-moisture", Unidad: "%", Formato: "0.0", Valor: l?.HumedadSuelo, Min: p.HumSueloMin, Max: p.HumSueloMax),
+        (Clave: "luz", Nombre: "Luz", Icono: "bi-brightness-high", Unidad: "lx", Formato: "0", Valor: l?.Luz, Min: p.LuzMin, Max: p.LuzMax)
+    };
+    var iconosActuador = new Dictionary<TipoActuador, string>
+    {
+        [TipoActuador.Riego] = "bi-droplet",
+        [TipoActuador.Ventilacion] = "bi-fan",
+        [TipoActuador.Iluminacion] = "bi-lightbulb"
+    };
+    var iconoConexion = z.Conexion switch
+    {
+        EstadoConexion.EnLinea => "bi-wifi",
+        EstadoConexion.Desconectada => "bi-wifi-off",
+        _ => "bi-question-circle"
+    };
+}
+
+<div class="card h-100 tarjeta-zona">
+    <div class="card-header">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+                <h2 class="h5 mb-0">@z.Nombre</h2>
+                <div class="small text-muted">
+                    Perfil: @p.Nombre · <code>@z.DispositivoId</code>
+                </div>
+            </div>
+            <span class="badge conexion conexion-@z.Conexion" data-zona="@z.ZonaId" data-campo="conexion">
+                <i class="bi @iconoConexion" aria-hidden="true"></i> @TextosInterfaz.Conexion(z.Conexion)
+            </span>
+        </div>
+        <div class="small mt-1">
+            Modo: <span class="badge text-bg-light border" data-zona="@z.ZonaId" data-campo="modo">
+                <i class="bi bi-gear" aria-hidden="true"></i> @TextosInterfaz.Modo(z.Modo)
+            </span>
+        </div>
+    </div>
+
+    <ul class="list-group list-group-flush">
+        @foreach (var v in variables)
+        {
+            var rango = v.Valor is null ? EstadoRango.Normal : ClasificadorRangos.Clasificar(v.Valor.Value, v.Min, v.Max);
+            <li class="list-group-item variable @(rango == EstadoRango.Normal ? "" : "fuera-de-rango")"
+                data-zona="@z.ZonaId" data-variable="@v.Clave">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span><i class="bi @v.Icono" aria-hidden="true"></i> @v.Nombre</span>
+                    <span><strong data-valor>@(v.Valor?.ToString(v.Formato) ?? "—")</strong> @v.Unidad</span>
+                </div>
+                <div class="d-flex justify-content-between small">
+                    <span class="text-muted">Ideal @v.Min.ToString("#,0.#") – @v.Max.ToString("#,0.#") @v.Unidad</span>
+                    <span class="estado-rango" data-estado-rango>
+                        @if (rango != EstadoRango.Normal)
+                        {
+                            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> @TextosInterfaz.Rango(rango)
+                        }
+                    </span>
+                </div>
+            </li>
+        }
+    </ul>
+
+    <div class="card-body py-2">
+        <div class="small text-muted mb-1">Actuadores</div>
+        <ul class="list-unstyled mb-0">
+            @foreach (var a in z.Actuadores)
+            {
+                <li class="d-flex justify-content-between align-items-center py-1">
+                    <span><i class="bi @iconosActuador[a.Tipo]" aria-hidden="true"></i> @TextosInterfaz.Actuador(a.Tipo)</span>
+                    <span class="badge actuador @(a.Encendido ? "actuador-encendido" : "actuador-apagado")"
+                          data-zona="@z.ZonaId" data-actuador="@a.Tipo">
+                        <i class="bi @(a.Encendido ? "bi-toggle-on" : "bi-toggle-off")" aria-hidden="true"></i>
+                        @TextosInterfaz.Encendido(a.Encendido)
+                    </span>
+                </li>
+            }
+        </ul>
+    </div>
+
+    <div class="card-footer small d-flex justify-content-between align-items-center">
+        <span class="text-muted">
+            Última lectura: <span data-zona="@z.ZonaId" data-campo="hora">@(l is null ? "—" : Hora.FormatearHora(l.FechaUtc))</span>
+        </span>
+        @if (ViewData["MostrarEnlaceDetalle"] as bool? != false)
+        {
+            <a asp-page="/Zonas/Detalle" asp-route-id="@z.ZonaId">Ver detalle <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        }
+    </div>
+</div>

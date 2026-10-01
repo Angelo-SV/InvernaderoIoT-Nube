@@ -32,6 +32,22 @@ body {
 .texto-advertencia { color: var(--inv-ambar); }
 .texto-critico { color: var(--inv-rojo); }
 
+/* ----- Tarjetas de zona (Panel y Detalle) ----- */
+
+/* Valor fuera del rango del perfil: fondo ámbar suave + ícono y texto (RF-22, RNF-05). */
+.variable.fuera-de-rango { background-color: #fff3cd; }
+.variable .estado-rango { color: var(--inv-ambar); font-weight: 600; }
+
+/* Conexión de la zona. */
+.conexion-EnLinea { background-color: var(--inv-verde); color: #fff; }
+.conexion-Desconectada { background-color: var(--inv-rojo); color: #fff; }
+.conexion-SinDatos { background-color: #6c757d; color: #fff; }
+
+/* Estado de los actuadores. */
+.actuador-encendido { background-color: var(--inv-verde); color: #fff; }
+.actuador-apagado { background-color: #e9ecef; color: var(--inv-gris); }
+.actuador-pendiente { background-color: #fff3cd; color: var(--inv-ambar); }
+
 .btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
   box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
 }

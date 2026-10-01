@@ -68,7 +68,7 @@ public class ZonasPerfilesWebTests(FabricaWebPruebas fabrica) : IClassFixture<Fa
     };
 
     [Fact]
-    public async Task CrearZona_DesdeElFormulario_ApareceEnLaListaYEnElDiagnostico_HU05()
+    public async Task CrearZona_DesdeElFormulario_ApareceEnLaListaYEnElPanel_HU05()
     {
         var admin = await AyudaSesion.ClienteConSesionAsync(fabrica, AyudaSesion.CorreoAdmin, AyudaSesion.ContrasenaAdmin);
 
@@ -77,7 +77,7 @@ public class ZonasPerfilesWebTests(FabricaWebPruebas fabrica) : IClassFixture<Fa
 
         Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
         Assert.Contains("sim-web", await admin.GetStringAsync("/Admin/ZonasPerfiles"));
-        Assert.Contains("sim-web", await admin.GetStringAsync("/Diagnostico")); // ya está en la caché
+        Assert.Contains("<code>sim-web</code>", await admin.GetStringAsync("/")); // ya tiene su tarjeta en el panel
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public class ZonasPerfilesWebTests(FabricaWebPruebas fabrica) : IClassFixture<Fa
     }
 
     [Fact]
-    public async Task DesactivarZona_DesdeLaLista_LaQuitaDelDiagnostico_RF08()
+    public async Task DesactivarZona_DesdeLaLista_LaQuitaDelPanel_RF08()
     {
         var admin = await AyudaSesion.ClienteConSesionAsync(fabrica, AyudaSesion.CorreoAdmin, AyudaSesion.ContrasenaAdmin);
         await AyudaSesion.EnviarFormularioAsync(admin, "/Admin/ZonasPerfiles/Zona", await CamposZonaAsync("Zona Temporal", "sim-temporal"));
@@ -121,7 +121,8 @@ public class ZonasPerfilesWebTests(FabricaWebPruebas fabrica) : IClassFixture<Fa
             $"/Admin/ZonasPerfiles?handler=CambiarEstadoZona&id={idZona}&activa=false");
 
         Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
-        Assert.DoesNotContain("sim-temporal", await admin.GetStringAsync("/Diagnostico"));
+        // La tarjeta ya no está (el nombre sí puede aparecer en "Últimos eventos").
+        Assert.DoesNotContain("<code>sim-temporal</code>", await admin.GetStringAsync("/"));
         Assert.Contains("Inactiva", await admin.GetStringAsync("/Admin/ZonasPerfiles"));
     }
 
