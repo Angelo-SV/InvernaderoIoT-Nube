@@ -128,7 +128,7 @@ Prefijo de topics por defecto: `fidelitas-sc935-invernadero` (configurable; debe
 > Actualizar al cerrar cada fase.
 
 - [x] Fase 0 — Esqueleto de la solución
-- [x] Fase 1 — Datos + ingesta MQTT + simulador + firmware *(verificado automáticamente: lecturas del simulador, JSON inválido, comando → estado. Pendiente que el equipo verifique en Wokwi y con corte de internet.)*
+- [x] Fase 1 — Datos + ingesta MQTT + simulador + firmware *(verificada: lecturas del simulador y de Wokwi, JSON inválido, comando → estado y reconexión tras cortar internet.)*
 - [x] Fase 2 — Autenticación, usuarios, zonas y perfiles
 - [ ] Fase 3 — Panel en tiempo real y detalle de zona
 - [ ] Fase 4 — Control manual, modos y motor de reglas
