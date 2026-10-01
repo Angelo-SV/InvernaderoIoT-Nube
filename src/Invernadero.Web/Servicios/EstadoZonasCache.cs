@@ -92,31 +92,90 @@ public class EstadoZonasCache
 
         foreach (var zona in zonas)
         {
-            var estado = new EstadoZona
-            {
-                ZonaId = zona.Id,
-                Nombre = zona.Nombre,
-                DispositivoId = zona.DispositivoId,
-                Modo = zona.Modo,
-                Perfil = PerfilZona.Desde(zona.PerfilCultivo!),
-                UltimoFinRiegoUtc = ultimosFines.GetValueOrDefault(zona.Id)
-            };
-
-            foreach (var actuador in zona.Actuadores)
-            {
-                DateTime? desde = null;
-                if (actuador.Encendido)
-                {
-                    desde = actuador.Tipo == TipoActuador.Riego && periodosAbiertos.TryGetValue(zona.Id, out var inicio)
-                        ? inicio
-                        : actuador.UltimoCambioUtc;
-                }
-                estado.Actuadores[actuador.Tipo] = new EstadoActuador(actuador.Tipo, actuador.Encendido, desde);
-            }
-
-            _zonas[zona.Id] = estado;
+            var periodoAbierto = periodosAbiertos.TryGetValue(zona.Id, out var inicio) ? inicio : (DateTime?)null;
+            _zonas[zona.Id] = CrearEstado(zona, periodoAbierto, ultimosFines.GetValueOrDefault(zona.Id));
             _zonaPorDispositivo[zona.DispositivoId] = zona.Id;
         }
+    }
+
+    /// <summary>
+    /// Vuelve a leer una zona de la BD después de que el Administrador la edita o edita su perfil (HU-06.3).
+    /// Si la zona quedó inactiva, sale de la caché y sus lecturas se descartarán (RF-08).
+    /// Se conservan la última lectura y el estado de conexión.
+    /// </summary>
+    public async Task RecargarZonaAsync(InvernaderoDbContext db, int zonaId, CancellationToken ct = default)
+    {
+        var zona = await db.Zonas
+            .AsNoTracking()
+            .Include(z => z.PerfilCultivo)
+            .Include(z => z.Actuadores)
+            .SingleOrDefaultAsync(z => z.Id == zonaId, ct);
+
+        // Zona inexistente o desactivada: se quita de la caché.
+        if (zona is null || !zona.Activa)
+        {
+            if (_zonas.TryRemove(zonaId, out var quitada))
+            {
+                _zonaPorDispositivo.TryRemove(new KeyValuePair<string, int>(quitada.DispositivoId, zonaId));
+            }
+            return;
+        }
+
+        if (_zonas.TryGetValue(zonaId, out var existente))
+        {
+            lock (existente.Candado)
+            {
+                // Si cambió el dispositivo, se deja de aceptar el anterior.
+                if (existente.DispositivoId != zona.DispositivoId)
+                {
+                    _zonaPorDispositivo.TryRemove(new KeyValuePair<string, int>(existente.DispositivoId, zonaId));
+                }
+                existente.Nombre = zona.Nombre;
+                existente.DispositivoId = zona.DispositivoId;
+                existente.Modo = zona.Modo;
+                existente.Perfil = PerfilZona.Desde(zona.PerfilCultivo!);
+            }
+        }
+        else
+        {
+            // Zona nueva o reactivada.
+            var periodoAbierto = await db.PeriodosRiego.AsNoTracking()
+                .Where(p => p.ZonaId == zonaId && p.FinUtc == null)
+                .MaxAsync(p => (DateTime?)p.InicioUtc, ct);
+            var ultimoFin = await db.PeriodosRiego.AsNoTracking()
+                .Where(p => p.ZonaId == zonaId && p.FinUtc != null)
+                .MaxAsync(p => p.FinUtc, ct);
+            _zonas[zonaId] = CrearEstado(zona, periodoAbierto, ultimoFin);
+        }
+
+        _zonaPorDispositivo[zona.DispositivoId] = zonaId;
+    }
+
+    private static EstadoZona CrearEstado(Zona zona, DateTime? inicioRiegoAbierto, DateTime? ultimoFinRiego)
+    {
+        var estado = new EstadoZona
+        {
+            ZonaId = zona.Id,
+            Nombre = zona.Nombre,
+            DispositivoId = zona.DispositivoId,
+            Modo = zona.Modo,
+            Perfil = PerfilZona.Desde(zona.PerfilCultivo!),
+            UltimoFinRiegoUtc = ultimoFinRiego
+        };
+
+        foreach (var actuador in zona.Actuadores)
+        {
+            DateTime? desde = null;
+            if (actuador.Encendido)
+            {
+                desde = actuador.Tipo == TipoActuador.Riego && inicioRiegoAbierto is not null
+                    ? inicioRiegoAbierto
+                    : actuador.UltimoCambioUtc;
+            }
+            estado.Actuadores[actuador.Tipo] = new EstadoActuador(actuador.Tipo, actuador.Encendido, desde);
+        }
+
+        return estado;
     }
 
     /// <summary>Id de la zona activa que usa ese dispositivo, o null si no hay (RF-08, RF-16).</summary>

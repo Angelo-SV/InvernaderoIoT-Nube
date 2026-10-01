@@ -1,0 +1,52 @@
+@page
+@model Invernadero.Web.Pages.Admin.ZonasPerfiles.IndexModel
+@{
+    ViewData["Title"] = "Zonas y perfiles";
+}
+
+<h1 class="h3 mb-3"><i class="bi bi-diagram-3" aria-hidden="true"></i> Zonas y perfiles</h1>
+
+<section class="mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h5 mb-0">Perfiles de cultivo</h2>
+        <a class="btn btn-success btn-sm" asp-page="Perfil">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i> Nuevo perfil
+        </a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Cultivo</th>
+                    <th>Temperatura</th>
+                    <th>Hum. aire</th>
+                    <th>Hum. suelo</th>
+                    <th>Luz</th>
+                    <th>Riego</th>
+                    <th>Zonas</th>
+                    <th class="text-end">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var fila in Model.Perfiles)
+                {
+                    var p = fila.Perfil;
+                    <tr>
+                        <td>@p.Nombre</td>
+                        <td>@p.TempMin.ToString("0.#") – @p.TempMax.ToString("0.#") °C</td>
+                        <td>@p.HumAireMin.ToString("0.#") – @p.HumAireMax.ToString("0.#") %</td>
+                        <td>@p.HumSueloMin.ToString("0.#") – @p.HumSueloMax.ToString("0.#") %</td>
+                        <td>@p.LuzMin.ToString("#,0") – @p.LuzMax.ToString("#,0") lx</td>
+                        <td>@p.DuracionRiegoMin min, espera @p.EsperaRiegoMin min</td>
+                        <td>@fila.CantidadZonas</td>
+                        <td class="text-end">
+                            <a class="btn btn-sm btn-outline-secondary" asp-page="Perfil" asp-route-id="@p.Id">
+                                <i class="bi bi-pencil" aria-hidden="true"></i> Editar
+                            </a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

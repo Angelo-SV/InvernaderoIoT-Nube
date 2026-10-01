@@ -1,0 +1,94 @@
+@page "{id:int?}"
+@model Invernadero.Web.Pages.Admin.ZonasPerfiles.PerfilModel
+@{
+    ViewData["Title"] = Model.EsNuevo ? "Nuevo perfil de cultivo" : "Editar perfil de cultivo";
+}
+
+<h1 class="h3 mb-3">@ViewData["Title"]</h1>
+
+<form method="post" class="row g-3" style="max-width: 720px">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger col-12" role="alert"></div>
+
+    <div class="col-12">
+        <label asp-for="Entrada.Nombre" class="form-label"></label>
+        <input asp-for="Entrada.Nombre" class="form-control" />
+        <span asp-validation-for="Entrada.Nombre" class="text-danger small"></span>
+    </div>
+
+    <div class="col-12">
+        <h2 class="h6 mb-0 mt-2">Rangos ideales</h2>
+        <div class="form-text">Cada mínimo debe ser menor que su máximo y estar dentro de los rangos físicos:
+            temperatura −10 a 60 °C, humedades 0 a 100 %, luz 0 a 100 000 lx.</div>
+    </div>
+
+    <div class="col-sm-6">
+        <label asp-for="Entrada.TempMin" class="form-label"><i class="bi bi-thermometer-half" aria-hidden="true"></i> Temperatura mínima (°C)</label>
+        <input asp-for="Entrada.TempMin" class="form-control" step="any" />
+        <span asp-validation-for="Entrada.TempMin" class="text-danger small"></span>
+    </div>
+    <div class="col-sm-6">
+        <label asp-for="Entrada.TempMax" class="form-label"><i class="bi bi-thermometer-high" aria-hidden="true"></i> Temperatura máxima (°C)</label>
+        <input asp-for="Entrada.TempMax" class="form-control" step="any" />
+        <span asp-validation-for="Entrada.TempMax" class="text-danger small"></span>
+    </div>
+
+    <div class="col-sm-6">
+        <label asp-for="Entrada.HumAireMin" class="form-label"><i class="bi bi-cloud-drizzle" aria-hidden="true"></i> Humedad del aire mínima (%)</label>
+        <input asp-for="Entrada.HumAireMin" class="form-control" step="any" />
+        <span asp-validation-for="Entrada.HumAireMin" class="text-danger small"></span>
+    </div>
+    <div class="col-sm-6">
+        <label asp-for="Entrada.HumAireMax" class="form-label"><i class="bi bi-cloud-drizzle" aria-hidden="true"></i> Humedad del aire máxima (%)</label>
+        <input asp-for="Entrada.HumAireMax" class="form-control" step="any" />
+        <span asp-validation-for="Entrada.HumAireMax" class="text-danger small"></span>
+    </div>
+
+    <div class="col-sm-6">
+        <label asp-for="Entrada.HumSueloMin" class="form-label"><i class="bi bi-moisture" aria-hidden="true"></i> Humedad del suelo mínima (%)</label>
+        <input asp-for="Entrada.HumSueloMin" class="form-control" step="any" />
+        <span asp-validation-for="Entrada.HumSueloMin" class="text-danger small"></span>
+    </div>
+    <div class="col-sm-6">
+        <label asp-for="Entrada.HumSueloMax" class="form-label"><i class="bi bi-moisture" aria-hidden="true"></i> Humedad del suelo máxima (%)</label>
+        <input asp-for="Entrada.HumSueloMax" class="form-control" step="any" />
+        <span asp-validation-for="Entrada.HumSueloMax" class="text-danger small"></span>
+    </div>
+
+    <div class="col-sm-6">
+        <label asp-for="Entrada.LuzMin" class="form-label"><i class="bi bi-brightness-high" aria-hidden="true"></i> Luz mínima (lx)</label>
+        <input asp-for="Entrada.LuzMin" class="form-control" step="any" />
+        <span asp-validation-for="Entrada.LuzMin" class="text-danger small"></span>
+    </div>
+    <div class="col-sm-6">
+        <label asp-for="Entrada.LuzMax" class="form-label"><i class="bi bi-brightness-high" aria-hidden="true"></i> Luz máxima (lx)</label>
+        <input asp-for="Entrada.LuzMax" class="form-control" step="any" />
+        <span asp-validation-for="Entrada.LuzMax" class="text-danger small"></span>
+    </div>
+
+    <div class="col-12">
+        <h2 class="h6 mb-0 mt-2">Riego automático</h2>
+    </div>
+    <div class="col-sm-6">
+        <label asp-for="Entrada.DuracionRiegoMin" class="form-label"><i class="bi bi-droplet" aria-hidden="true"></i> Duración del riego (min)</label>
+        <input asp-for="Entrada.DuracionRiegoMin" class="form-control" min="1" max="60" />
+        <div class="form-text">Entre 1 y 60 minutos.</div>
+        <span asp-validation-for="Entrada.DuracionRiegoMin" class="text-danger small"></span>
+    </div>
+    <div class="col-sm-6">
+        <label asp-for="Entrada.EsperaRiegoMin" class="form-label"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Espera entre riegos (min)</label>
+        <input asp-for="Entrada.EsperaRiegoMin" class="form-control" min="0" max="1440" />
+        <div class="form-text">Entre 0 y 1440 minutos (24 h).</div>
+        <span asp-validation-for="Entrada.EsperaRiegoMin" class="text-danger small"></span>
+    </div>
+
+    <div class="col-12">
+        <button type="submit" class="btn btn-success">
+            <i class="bi bi-check-lg" aria-hidden="true"></i> Guardar
+        </button>
+        <a class="btn btn-outline-secondary" asp-page="Index">Cancelar</a>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
