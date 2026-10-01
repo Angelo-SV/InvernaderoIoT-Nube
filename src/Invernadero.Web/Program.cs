@@ -56,6 +56,7 @@ builder.Services.AddSingleton(Channel.CreateBounded<MensajeEntrante>(new Bounded
 builder.Services.AddHostedService<IngestaMqttService>();
 builder.Services.AddSingleton<ProcesadorMensajesService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ProcesadorMensajesService>());
+builder.Services.AddHostedService<SupervisorService>();
 
 // ----- Seguridad (RNF-09 a RNF-13, ESPECIFICACION_TECNICA.md §6) -----
 

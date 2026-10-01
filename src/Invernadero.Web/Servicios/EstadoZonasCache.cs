@@ -204,6 +204,30 @@ public class EstadoZonasCache
         }
     }
 
+    /// <summary>
+    /// Pasa a Desconectada cada zona En línea cuya última lectura tiene MÁS del tiempo límite (RF-18, RN-19).
+    /// Devuelve solo las zonas que cambiaron en esta llamada, para avisar una sola vez.
+    /// Una zona "Sin datos" (nunca envió lecturas desde que arrancó la web) no se marca (decisión D7).
+    /// </summary>
+    public IReadOnlyList<InstantaneaZona> MarcarZonasSinLecturas(DateTime ahoraUtc, TimeSpan limite)
+    {
+        var desconectadas = new List<InstantaneaZona>();
+        foreach (var zona in _zonas.Values)
+        {
+            lock (zona.Candado)
+            {
+                if (zona.Conexion == EstadoConexion.EnLinea
+                    && zona.UltimaLectura is not null
+                    && ahoraUtc - zona.UltimaLectura.FechaUtc > limite)
+                {
+                    zona.Conexion = EstadoConexion.Desconectada;
+                    desconectadas.Add(CrearInstantanea(zona));
+                }
+            }
+        }
+        return desconectadas;
+    }
+
     /// <summary>Foto del estado de una zona activa, o null si no está en la caché.</summary>
     public InstantaneaZona? ObtenerInstantanea(int zonaId)
     {
