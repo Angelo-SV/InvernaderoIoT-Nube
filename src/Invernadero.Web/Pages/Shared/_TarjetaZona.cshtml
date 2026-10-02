@@ -31,7 +31,12 @@
     };
 }
 
-<div class="card h-100 tarjeta-zona">
+@{
+    // En el Panel las tarjetas ocupan toda la altura de su columna (h-100) para verse parejas.
+    // En el Detalle no: debajo hay otras tarjetas y con h-100 se desbordarían sobre el pie de página.
+    var enDetalle = ViewData["MostrarEnlaceDetalle"] as bool? == false;
+}
+<div class="card @(enDetalle ? "" : "h-100") tarjeta-zona">
     <div class="card-header">
         <div class="d-flex justify-content-between align-items-start gap-2">
             <div>

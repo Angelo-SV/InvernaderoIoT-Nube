@@ -29,6 +29,8 @@ public class DetalleZonaWebTests(FabricaWebPruebas fabrica) : IClassFixture<Fabr
         Assert.Contains("Perfil: Tomate", html);
         Assert.Contains("18 – 30 °C", html);
         Assert.Contains("grafica-temperatura", html);
+        // Regresión: en el Detalle la tarjeta no usa h-100 (desbordaba las tarjetas de abajo sobre el pie).
+        Assert.DoesNotContain("card h-100 tarjeta-zona", html);
         Assert.Contains("grafica-luz", html);
         Assert.Contains("/lib/chartjs/chart.umd.min.js", html);
         Assert.Contains("/js/zona.js", html);
