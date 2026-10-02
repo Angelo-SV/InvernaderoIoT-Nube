@@ -37,12 +37,13 @@ public static class AgregadorLecturas
             var inicioCubeta = inicio.AddTicks(cubeta.Ticks * i);
             if (grupos.TryGetValue(i, out var grupo))
             {
+                // Redondeo "de escuela" (21.25 → 21.3), no el bancario que usa .NET por defecto.
                 puntos.Add(new PuntoSerie(
                     inicioCubeta,
-                    Math.Round(grupo.Average(l => l.Temperatura), 1),
-                    Math.Round(grupo.Average(l => l.HumedadAire), 1),
-                    Math.Round(grupo.Average(l => l.HumedadSuelo), 1),
-                    Math.Round(grupo.Average(l => l.Luz))));
+                    Math.Round(grupo.Average(l => l.Temperatura), 1, MidpointRounding.AwayFromZero),
+                    Math.Round(grupo.Average(l => l.HumedadAire), 1, MidpointRounding.AwayFromZero),
+                    Math.Round(grupo.Average(l => l.HumedadSuelo), 1, MidpointRounding.AwayFromZero),
+                    Math.Round(grupo.Average(l => l.Luz), MidpointRounding.AwayFromZero)));
             }
             else
             {

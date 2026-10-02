@@ -69,6 +69,7 @@ builder.Services.AddScoped<ConsultaEventos>();
 builder.Services.AddScoped<ServicioHistorial>();
 builder.Services.AddScoped<ServicioComandos>();
 builder.Services.AddScoped<ServicioAlertas>();
+builder.Services.AddScoped<ServicioReportes>();
 
 // Sesión con cookie (sin ASP.NET Core Identity).
 var minutosSesion = builder.Configuration.GetSection(OpcionesInvernadero.Seccion).Get<OpcionesInvernadero>()?.MinutosSesion ?? 30;
