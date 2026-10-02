@@ -43,6 +43,7 @@ public class ProcesadorMensajesTests : IAsyncLifetime
         coleccion.AddSingleton(typeof(Microsoft.Extensions.Logging.ILogger<>), typeof(NullLogger<>));
         coleccion.AddScoped<ServicioEventos>();
         coleccion.AddScoped<ServicioComandos>();
+        coleccion.AddScoped<ServicioAlertas>();
         _servicios = coleccion.BuildServiceProvider();
 
         using (var db = _bd.CrearContexto())

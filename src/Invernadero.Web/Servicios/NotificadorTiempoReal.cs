@@ -24,6 +24,9 @@ public interface INotificadorTiempoReal
 
     /// <summary>Un comando no fue confirmado por el dispositivo a tiempo (RF-30).</summary>
     Task ComandoFallidoAsync(int zonaId, TipoActuador tipo, string mensaje, CancellationToken ct = default);
+
+    /// <summary>Nuevo total de alertas activas, para el contador del encabezado (RF-42).</summary>
+    Task AlertasActivasAsync(int total, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -82,4 +85,7 @@ public class NotificadorTiempoReal(IHubContext<InvernaderoHub> hub, HoraCostaRic
 
     public Task ComandoFallidoAsync(int zonaId, TipoActuador tipo, string mensaje, CancellationToken ct = default) =>
         hub.Clients.All.SendAsync("comandoFallido", new { zonaId, tipo = tipo.ToString(), mensaje }, ct);
+
+    public Task AlertasActivasAsync(int total, CancellationToken ct = default) =>
+        hub.Clients.All.SendAsync("alertasActivas", new { total }, ct);
 }

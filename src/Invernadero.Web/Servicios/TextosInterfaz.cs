@@ -30,6 +30,30 @@ public static class TextosInterfaz
     public static string EstadoActuador(EstadoActuador actuador) =>
         actuador.EstaPendiente ? "Pendiente…" : Encendido(actuador.Encendido);
 
+    public static string Severidad(Severidad severidad) => severidad == Dominio.Severidad.Critica ? "Crítica" : "Advertencia";
+
+    public static string TipoAlerta(TipoAlerta tipo) => tipo switch
+    {
+        Dominio.TipoAlerta.FueraDeRango => "Fuera de rango",
+        Dominio.TipoAlerta.Desconexion => "Desconexión",
+        _ => "Comando no confirmado"
+    };
+
+    public static string Variable(Variable variable) => variable switch
+    {
+        Dominio.Variable.Temperatura => "Temperatura",
+        Dominio.Variable.HumedadAire => "Humedad del aire",
+        Dominio.Variable.HumedadSuelo => "Humedad del suelo",
+        _ => "Luz"
+    };
+
+    public static string Unidad(Variable variable) => variable switch
+    {
+        Dominio.Variable.Temperatura => "°C",
+        Dominio.Variable.Luz => "lx",
+        _ => "%"
+    };
+
     /// <summary>"encender" o "apagar", como viaja en el comando MQTT y en la bitácora.</summary>
     public static string Accion(bool encender) => encender ? "encender" : "apagar";
 

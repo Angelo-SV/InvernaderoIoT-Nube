@@ -19,6 +19,13 @@ public class NotificadorFalso : INotificadorTiempoReal
     public List<LlamadaActuador> Actuadores { get; } = [];
     public List<LlamadaEvento> Eventos { get; } = [];
     public List<(int ZonaId, TipoActuador Tipo, string Mensaje)> ComandosFallidos { get; } = [];
+    public List<int> TotalesAlertas { get; } = [];
+
+    public Task AlertasActivasAsync(int total, CancellationToken ct = default)
+    {
+        lock (TotalesAlertas) { TotalesAlertas.Add(total); }
+        return Task.CompletedTask;
+    }
 
     public Task ComandoFallidoAsync(int zonaId, TipoActuador tipo, string mensaje, CancellationToken ct = default)
     {

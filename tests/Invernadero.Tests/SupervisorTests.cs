@@ -37,6 +37,7 @@ public class SupervisorTests : IAsyncLifetime
         coleccion.AddSingleton(_cache);
         coleccion.AddSingleton<INotificadorTiempoReal>(_notificador);
         coleccion.AddScoped<ServicioEventos>();
+        coleccion.AddScoped<ServicioAlertas>();
         _servicios = coleccion.BuildServiceProvider();
 
         using (var db = _bd.CrearContexto())

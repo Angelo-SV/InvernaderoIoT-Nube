@@ -15,8 +15,9 @@ namespace Invernadero.Web.Servicios;
 /// - Estado: guarda los cambios de los actuadores y los periodos de riego (RF-17).
 /// Un mensaje con error nunca detiene el servicio (RNF-15).
 /// - Zona en modo Automático: evalúa las reglas con cada lectura y envía los comandos (RF-32).
+/// - Alertas por valores fuera de rango, en cualquier modo (RF-36, RN-11), y cierre automático
+///   de la alerta de desconexión al volver la conexión (RN-19).
 /// Cada cambio se envía al navegador en tiempo real (RF-21).
-/// En la Fase 5 aquí se agregan las alertas.
 /// </summary>
 public class ProcesadorMensajesService(
     Channel<MensajeEntrante> cola,
@@ -118,12 +119,25 @@ public class ProcesadorMensajesService(
                 await notificador.EstadoZonaAsync(zona.ZonaId, EstadoConexion.EnLinea, zona.Modo, ct);
             }
 
-            if (conexionAnterior == EstadoConexion.Desconectada)
+            var horaLocal = TimeOnly.FromDateTime(hora.DesdeUtc(mensaje.RecibidoUtc));
+            var alertasEvaluadas = EvaluadorAlertas.Evaluar(zona.Perfil, lecturaActual, opcionesReglas.Value, horaLocal);
+
+            if (conexionAnterior == EstadoConexion.Desconectada || alertasEvaluadas.Count > 0)
             {
                 using var scope = scopeFactory.CreateScope();
-                var eventos = scope.ServiceProvider.GetRequiredService<ServicioEventos>();
-                await eventos.RegistrarAsync(TipoEvento.Conexion, $"{zona.Nombre} volvió a estar en línea.", zonaId: zona.ZonaId, ct: ct);
-                logger.LogInformation("{Zona} volvió a estar en línea.", zona.Nombre);
+                var alertas = scope.ServiceProvider.GetRequiredService<ServicioAlertas>();
+
+                if (conexionAnterior == EstadoConexion.Desconectada)
+                {
+                    // Volvió la conexión: evento y cierre automático de la alerta de desconexión (RN-19).
+                    var eventos = scope.ServiceProvider.GetRequiredService<ServicioEventos>();
+                    await eventos.RegistrarAsync(TipoEvento.Conexion, $"{zona.Nombre} volvió a estar en línea.", zonaId: zona.ZonaId, ct: ct);
+                    await alertas.CerrarDesconexionAsync(zona.ZonaId, ct);
+                    logger.LogInformation("{Zona} volvió a estar en línea.", zona.Nombre);
+                }
+
+                // Alertas por valores fuera de rango (RF-36). Se evalúan siempre, también en modo Manual (RN-11).
+                await alertas.RegistrarFueraDeRangoAsync(zona.ZonaId, zona.Nombre, alertasEvaluadas, ct);
             }
 
             // Reglas automáticas (RF-32). En modo Manual el motor no decide nada (RN-11);
