@@ -40,6 +40,72 @@
                 <li class="list-group-item d-flex justify-content-between"><span>Riego automático</span><span>@p.DuracionRiegoMin min, espera @p.EsperaRiegoMin min</span></li>
             </ul>
         </div>
+
+        @* Riegos programados (HU-22, nota N7): solo se ejecutan con la zona en Automático y En línea. *@
+        <div class="card mt-3">
+            <div class="card-header"><i class="bi bi-alarm" aria-hidden="true"></i> Riegos programados</div>
+            <div class="card-body small">
+                <p class="text-muted mb-2">
+                    Cada día a la hora indicada (hora de Costa Rica). Solo se ejecutan con la zona en modo Automático
+                    y en línea; si no, quedan como omitidos en la bitácora.
+                </p>
+                @if (Model.RiegosProgramados.Count == 0)
+                {
+                    <p class="text-muted">No hay riegos programados.</p>
+                }
+                else
+                {
+                    <ul class="list-group mb-2">
+                        @foreach (var r in Model.RiegosProgramados)
+                        {
+                            <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                                <span>
+                                    <strong>@r.HoraLocal.ToString("HH:mm")</strong> · @r.DuracionMin min
+                                    @if (r.Activo)
+                                    {
+                                        <span class="texto-normal"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Activo</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted"><i class="bi bi-pause-circle" aria-hidden="true"></i> Inactivo</span>
+                                    }
+                                    <span class="d-block text-muted">
+                                        Última vez: @(r.UltimaEjecucionFechaLocal?.ToString("dd/MM/yyyy") ?? "nunca")
+                                    </span>
+                                </span>
+                                <span class="text-nowrap">
+                                    <form method="post" asp-page-handler="EstadoRiego" asp-route-id="@z.ZonaId" class="d-inline">
+                                        <input type="hidden" name="programaId" value="@r.Id" />
+                                        <input type="hidden" name="activo" value="@(r.Activo ? "false" : "true")" />
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary">@(r.Activo ? "Desactivar" : "Activar")</button>
+                                    </form>
+                                    <form method="post" asp-page-handler="EliminarRiego" asp-route-id="@z.ZonaId" class="d-inline">
+                                        <input type="hidden" name="programaId" value="@r.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Eliminar riego de las @r.HoraLocal.ToString("HH:mm")">
+                                            <i class="bi bi-trash" aria-hidden="true"></i>
+                                        </button>
+                                    </form>
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                }
+                <form method="post" asp-page-handler="AgregarRiego" asp-route-id="@z.ZonaId" class="row g-2 align-items-end">
+                    <div class="col-5">
+                        <label for="hora-riego" class="form-label mb-1">Hora</label>
+                        <input type="time" id="hora-riego" name="hora" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-4">
+                        <label for="duracion-riego" class="form-label mb-1">Minutos</label>
+                        <input type="number" id="duracion-riego" name="duracion" class="form-control form-control-sm"
+                               min="1" max="60" value="@p.DuracionRiegoMin" required />
+                    </div>
+                    <div class="col-3">
+                        <button type="submit" class="btn btn-sm btn-success w-100"><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 
     <div class="col-lg-8">

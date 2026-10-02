@@ -86,6 +86,33 @@ public class DetalleZonaWebTests(FabricaWebPruebas fabrica) : IClassFixture<Fabr
     }
 
     [Fact]
+    public async Task RiegoProgramado_SeAgregaDesdeElDetalle_HU22()
+    {
+        var cliente = await AyudaSesion.ClienteConSesionAsync(fabrica, AyudaSesion.CorreoOperador, AyudaSesion.ContrasenaOperador);
+        var id = await IdZonaAsync("sim-zona3");
+
+        var respuesta = await AyudaSesion.EnviarFormularioAsync(cliente, $"/Zonas/Detalle/{id}",
+            new() { ["hora"] = "06:30", ["duracion"] = "3" }, $"/Zonas/Detalle/{id}?handler=AgregarRiego");
+
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+        var html = await cliente.GetStringAsync($"/Zonas/Detalle/{id}");
+        Assert.Contains("Riego programado agregado.", html);
+        Assert.Contains("<strong>06:30</strong> · 3 min", html);
+    }
+
+    [Fact]
+    public async Task RiegoProgramado_SinToken_EsRechazado_RNF12()
+    {
+        var cliente = await AyudaSesion.ClienteConSesionAsync(fabrica, AyudaSesion.CorreoOperador, AyudaSesion.ContrasenaOperador);
+        var id = await IdZonaAsync("sim-zona3");
+
+        var respuesta = await cliente.PostAsync($"/Zonas/Detalle/{id}?handler=AgregarRiego",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["hora"] = "07:00", ["duracion"] = "2" }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+    }
+
+    [Fact]
     public async Task Detalle_MuestraSoloLosEventosDeEsaZona()
     {
         var id1 = await IdZonaAsync("esp32-zona1");

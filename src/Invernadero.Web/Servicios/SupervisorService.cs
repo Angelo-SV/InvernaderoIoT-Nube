@@ -10,8 +10,8 @@ namespace Invernadero.Web.Servicios;
 /// Revisa cada segundo el estado de las zonas (ESPECIFICACION_TECNICA.md §5.5):
 /// - zonas que dejaron de enviar lecturas, con su alerta (RF-18, RF-37, RN-19, HU-16.1);
 /// - comandos que el dispositivo no confirmó a tiempo, con su alerta (RF-30, RF-38);
-/// - riegos que cumplieron su duración (RN-07, RN-14, RF-31).
-/// En la Fase 6 se agrega el riego programado.
+/// - riegos que cumplieron su duración (RN-07, RN-14, RF-31);
+/// - riegos programados que llegan a su hora, una vez por minuto (HU-22, nota N7).
 /// </summary>
 public class SupervisorService(
     EstadoZonasCache cache,
@@ -19,8 +19,12 @@ public class SupervisorService(
     IServiceScopeFactory scopeFactory,
     IOptions<OpcionesReglas> opcionesReglas,
     TimeProvider reloj,
+    HoraCostaRica hora,
     ILogger<SupervisorService> logger) : BackgroundService
 {
+    // Último minuto (hora local) en que se revisaron los riegos programados: se revisan una vez por minuto.
+    private DateTime? _ultimoMinutoRiegosProgramados;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var temporizador = new PeriodicTimer(TimeSpan.FromSeconds(1), reloj);
@@ -51,6 +55,73 @@ public class SupervisorService(
         await RevisarDesconexionesAsync(ahoraUtc, ct);
         await RevisarComandosVencidosAsync(ahoraUtc, ct);
         await RevisarFinDeRiegoAsync(ahoraUtc, ct);
+        await RevisarRiegosProgramadosAsync(ahoraUtc, ct);
+    }
+
+    /// <summary>
+    /// HU-22, nota N7: ejecuta los riegos programados que llegaron a su hora (hora de Costa Rica).
+    /// Solo se ejecutan dentro de la ventana [hora, hora + MinutosVentanaRiegoProgramado) y una vez por día.
+    /// Si la zona no está en modo Automático y En línea, o el riego ya está encendido, el riego se omite y
+    /// queda en la bitácora (decisión del usuario, Fase 6). El apagado lo hace RevisarFinDeRiegoAsync.
+    /// </summary>
+    private async Task RevisarRiegosProgramadosAsync(DateTime ahoraUtc, CancellationToken ct)
+    {
+        var ahoraLocal = hora.DesdeUtc(ahoraUtc);
+        var minutoActual = new DateTime(ahoraLocal.Year, ahoraLocal.Month, ahoraLocal.Day, ahoraLocal.Hour, ahoraLocal.Minute, 0);
+        if (_ultimoMinutoRiegosProgramados == minutoActual)
+        {
+            return; // ya se revisó este minuto
+        }
+        _ultimoMinutoRiegosProgramados = minutoActual;
+
+        var hoy = DateOnly.FromDateTime(ahoraLocal);
+        var horaActual = TimeOnly.FromDateTime(ahoraLocal);
+        var ventana = opcionesReglas.Value.MinutosVentanaRiegoProgramado;
+
+        using var scope = scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<InvernaderoDbContext>();
+        var pendientes = (await db.RiegosProgramados
+                .Where(r => r.Activo && (r.UltimaEjecucionFechaLocal == null || r.UltimaEjecucionFechaLocal != hoy))
+                .ToListAsync(ct))
+            .Where(r => horaActual.IsBetween(r.HoraLocal, r.HoraLocal.AddMinutes(ventana)))
+            .ToList();
+
+        foreach (var programa in pendientes)
+        {
+            var zona = cache.ObtenerInstantanea(programa.ZonaId);
+            var riego = zona?.Actuador(TipoActuador.Riego);
+            string? motivoOmision =
+                zona is null ? "la zona está inactiva"
+                : zona.Modo != ModoZona.Automatico ? "la zona está en modo Manual"
+                : zona.Conexion != EstadoConexion.EnLinea ? "la zona no está en línea"
+                : riego!.Encendido || riego.EstaPendiente ? "el riego ya está encendido"
+                : null;
+
+            if (motivoOmision is null)
+            {
+                var comandos = scope.ServiceProvider.GetRequiredService<ServicioComandos>();
+                var resultado = await comandos.EnviarAsync(programa.ZonaId, TipoActuador.Riego, encender: true,
+                    OrigenAccion.Programada, regla: "HU-22", duracionObjetivo: TimeSpan.FromMinutes(programa.DuracionMin), ct: ct);
+                motivoOmision = resultado.Exito ? null : resultado.Error;
+            }
+
+            if (motivoOmision is not null && zona is not null)
+            {
+                var eventos = scope.ServiceProvider.GetRequiredService<ServicioEventos>();
+                await eventos.RegistrarAsync(TipoEvento.RiegoProgramado,
+                    $"Riego programado de las {programa.HoraLocal:HH\\:mm} omitido en {zona.Nombre}: {motivoOmision}.",
+                    zonaId: programa.ZonaId, actuador: TipoActuador.Riego, regla: "HU-22", ct: ct);
+                logger.LogInformation("Riego programado {Id} omitido: {Motivo}", programa.Id, motivoOmision);
+            }
+
+            // Se marca como hecho hoy, se haya ejecutado u omitido, para no repetirlo.
+            programa.UltimaEjecucionFechaLocal = hoy;
+        }
+
+        if (pendientes.Count > 0)
+        {
+            await db.SaveChangesAsync(ct);
+        }
     }
 
     /// <summary>

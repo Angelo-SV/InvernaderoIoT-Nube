@@ -34,4 +34,10 @@ public class OpcionesReglas
 
     /// <summary>Desviación de humedad (puntos porcentuales) a partir de la cual la alerta es Crítica (RN-16).</summary>
     public double DesviacionCriticaHumedadPts { get; set; } = 15;
+
+    /// <summary>
+    /// Minutos después de su hora en los que todavía se ejecuta un riego programado (HU-22).
+    /// Pasado ese tiempo se omite y no se recupera ese día (decisión del usuario, Fase 6).
+    /// </summary>
+    public int MinutosVentanaRiegoProgramado { get; set; } = 5;
 }

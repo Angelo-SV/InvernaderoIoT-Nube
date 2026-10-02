@@ -53,6 +53,7 @@ public sealed class EntornoComandos : IAsyncDisposable
         coleccion.AddScoped<ServicioEventos>();
         coleccion.AddScoped<ServicioComandos>();
         coleccion.AddScoped<ServicioAlertas>();
+        coleccion.AddScoped<ServicioRiegosProgramados>();
         Servicios = coleccion.BuildServiceProvider();
 
         using (var db = Bd.CrearContexto())
