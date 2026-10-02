@@ -50,6 +50,7 @@ body {
 
 /* Gráficas del Detalle de zona: altura fija para que Chart.js no crezca sin límite. */
 .contenedor-grafica { position: relative; height: 220px; }
+.contenedor-grafica-grande { position: relative; height: 360px; }
 
 .btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
   box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;

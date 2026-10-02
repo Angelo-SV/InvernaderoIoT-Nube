@@ -1,0 +1,163 @@
+@page
+@model ReportesModel
+@{
+    ViewData["Title"] = "Reportes";
+}
+
+<h1 class="h3 mb-3"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> Reportes</h1>
+
+@* Dos pestañas como enlaces (sin JavaScript): cada una es la misma página con otro parámetro. *@
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+        <a class="nav-link @(Model.EsResumen ? "" : "active")" asp-page="/Reportes" asp-route-Pestana="Historial"
+           aria-current="@(Model.EsResumen ? null : "page")">
+            <i class="bi bi-graph-up" aria-hidden="true"></i> Historial
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(Model.EsResumen ? "active" : "")" asp-page="/Reportes" asp-route-Pestana="Resumen"
+           aria-current="@(Model.EsResumen ? "page" : null)">
+            <i class="bi bi-table" aria-hidden="true"></i> Resumen
+        </a>
+    </li>
+</ul>
+
+@if (!Model.EsResumen)
+{
+    @* ----------------- Historial (RF-43, HU-19) ----------------- *@
+    <form method="get" class="row g-2 align-items-end mb-3">
+        <input type="hidden" name="Pestana" value="Historial" />
+        <div class="col-sm-6 col-lg-3">
+            <label asp-for="ZonaId" class="form-label small mb-1">Zona</label>
+            <select asp-for="ZonaId" asp-items="Model.Zonas" class="form-select form-select-sm"></select>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <label asp-for="Variable" class="form-label small mb-1">Variable</label>
+            <select asp-for="Variable" asp-items="Model.Variables" class="form-select form-select-sm"></select>
+        </div>
+        <div class="col-sm-6 col-lg-2">
+            <label asp-for="Desde" class="form-label small mb-1">Desde</label>
+            <input asp-for="Desde" type="date" class="form-control form-control-sm" />
+        </div>
+        <div class="col-sm-6 col-lg-2">
+            <label asp-for="Hasta" class="form-label small mb-1">Hasta</label>
+            <input asp-for="Hasta" type="date" class="form-control form-control-sm" />
+        </div>
+        <div class="col-lg-2">
+            <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-search" aria-hidden="true"></i> Consultar</button>
+        </div>
+    </form>
+
+    @if (Model.Error is not null)
+    {
+        <div class="alert alert-warning" role="alert"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> @Model.Error</div>
+    }
+    else if (Model.Historial is { } h)
+    {
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h5 mb-0">
+                @h.ZonaNombre · @TextosInterfaz.Variable(Model.Variable) (@h.Unidad)
+                <small class="text-muted fw-normal">
+                    (promedios cada @(h.Cubeta.TotalHours >= 1 ? "hora" : $"{h.Cubeta.TotalMinutes:0} minutos"), hora de Costa Rica)
+                </small>
+            </h2>
+        </div>
+
+        @if (!h.HayDatos)
+        {
+            <div class="alert alert-secondary" role="status">
+                <i class="bi bi-info-circle" aria-hidden="true"></i> No hay lecturas de esta zona en el rango seleccionado.
+            </div>
+        }
+        else
+        {
+            <div class="card">
+                <div class="card-body contenedor-grafica-grande">
+                    <canvas id="grafica-historial" role="img"
+                            aria-label="Gráfica de @TextosInterfaz.Variable(Model.Variable) de @h.ZonaNombre"></canvas>
+                </div>
+            </div>
+            <script type="application/json" id="datos-historial">@Html.Raw(Model.DatosGraficaJson)</script>
+        }
+    }
+}
+else
+{
+    @* ----------------- Resumen (RF-44, RF-45, HU-20, HU-23) ----------------- *@
+    <form method="get" class="row g-2 align-items-end mb-3">
+        <input type="hidden" name="Pestana" value="Resumen" />
+        <div class="col-sm-6 col-lg-2">
+            <label asp-for="Desde" class="form-label small mb-1">Desde</label>
+            <input asp-for="Desde" type="date" class="form-control form-control-sm" />
+        </div>
+        <div class="col-sm-6 col-lg-2">
+            <label asp-for="Hasta" class="form-label small mb-1">Hasta</label>
+            <input asp-for="Hasta" type="date" class="form-control form-control-sm" />
+        </div>
+        <div class="col-lg-2">
+            <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-search" aria-hidden="true"></i> Consultar</button>
+        </div>
+    </form>
+
+    @if (Model.Error is not null)
+    {
+        <div class="alert alert-warning" role="alert"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> @Model.Error</div>
+    }
+    else
+    {
+        <p class="small text-muted mb-2">
+            Cada variable muestra <strong>promedio / mínimo / máximo</strong>. El agua estimada es minutos de riego × caudal de la zona.
+        </p>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Zona</th>
+                        <th class="text-end">Lecturas</th>
+                        <th>Temperatura (°C)</th>
+                        <th>Hum. aire (%)</th>
+                        <th>Hum. suelo (%)</th>
+                        <th>Luz (lx)</th>
+                        <th class="text-end">Riego (min)</th>
+                        <th class="text-end">Alertas</th>
+                        <th class="text-end">Agua (L)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var f in Model.Resumen)
+                    {
+                        <tr>
+                            <td>
+                                @f.Zona
+                                @if (!f.Activa)
+                                {
+                                    <span class="small text-muted">(inactiva)</span>
+                                }
+                            </td>
+                            <td class="text-end">@f.Lecturas.ToString("#,0")</td>
+                            <td>@ReportesModel.Formato(f.Temperatura)</td>
+                            <td>@ReportesModel.Formato(f.HumedadAire)</td>
+                            <td>@ReportesModel.Formato(f.HumedadSuelo)</td>
+                            <td>@ReportesModel.Formato(f.Luz, "#,0")</td>
+                            <td class="text-end">@f.MinutosRiego.ToString("#,0.#")</td>
+                            <td class="text-end">@f.Alertas</td>
+                            <td class="text-end">
+                                <strong>@f.Litros.ToString("#,0.#")</strong>
+                                <div class="small text-muted">@f.CaudalLitrosPorMinuto.ToString("0.##") L/min</div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@section Scripts {
+    @if (Model.Historial?.HayDatos == true)
+    {
+        <script src="~/lib/chartjs/chart.umd.min.js"></script>
+        <script src="~/js/graficas.js" asp-append-version="true"></script>
+        <script src="~/js/reportes.js" asp-append-version="true"></script>
+    }
+}
