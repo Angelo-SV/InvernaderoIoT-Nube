@@ -1,6 +1,6 @@
 namespace Invernadero.Web.Dominio;
 
-/// <summary>Alerta generada por el sistema (M7). Se usa a partir de la Fase 5.</summary>
+/// <summary>Alerta generada por el sistema (M7, RF-34 a RF-40).</summary>
 public class Alerta
 {
     public int Id { get; set; }

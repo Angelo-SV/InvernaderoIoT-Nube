@@ -127,7 +127,7 @@ public class SupervisorService(
     /// <summary>
     /// RF-30: un comando sin confirmar después de SegundosTimeoutComando se da por fallido.
     /// El actuador queda en su último estado confirmado y se avisa al usuario.
-    /// (En la Fase 5 también se generará una alerta, RF-38.)
+    /// También se registra una alerta de Advertencia (RF-38).
     /// </summary>
     private async Task RevisarComandosVencidosAsync(DateTime ahoraUtc, CancellationToken ct)
     {

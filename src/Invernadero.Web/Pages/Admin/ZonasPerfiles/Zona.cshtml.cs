@@ -11,7 +11,7 @@ namespace Invernadero.Web.Pages.Admin.ZonasPerfiles;
 /// <summary>
 /// Crear (sin id) o editar (con id) una zona y asignarle su perfil de cultivo
 /// (RF-06, RF-07, RF-11, HU-05, HU-07, RN-01).
-/// El modo Automático/Manual no se edita aquí: se controla desde el Panel (Fase 4).
+/// El modo Automático/Manual no se edita aquí: se controla desde el Panel y el Detalle de zona (RF-27).
 /// </summary>
 public class ZonaModel(InvernaderoDbContext db, ServicioZonasPerfiles servicio) : PageModel
 {

@@ -12,7 +12,7 @@ public record PuntoSerie(DateTime InicioUtc, double? Temperatura, double? Humeda
 /// Agrupa lecturas en cubetas de tiempo de igual tamaño (por ejemplo, 5 minutos) y calcula el promedio
 /// de cada variable (RF-23, RF-25, RNF-08). Así una gráfica de 24 h tiene unos 288 puntos en vez de ~17 000.
 /// Clase pura: recibe las lecturas y devuelve los puntos, sin base de datos ni reloj.
-/// La reutilizan los reportes por rango de fechas en la Fase 6 (nota N8).
+/// También la usan los reportes por rango de fechas (nota N8).
 /// </summary>
 public static class AgregadorLecturas
 {

@@ -1,6 +1,6 @@
 namespace Invernadero.Web.Dominio;
 
-/// <summary>Riego diario a una hora fija (HU-22, nota N7). Se usa a partir de la Fase 6.</summary>
+/// <summary>Riego diario a una hora fija (HU-22, nota N7). Lo ejecuta SupervisorService.</summary>
 public class RiegoProgramado
 {
     public int Id { get; set; }
