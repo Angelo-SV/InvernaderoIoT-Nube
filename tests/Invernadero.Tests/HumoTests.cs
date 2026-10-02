@@ -34,6 +34,31 @@ public class HumoTests(FabricaWebPruebas fabrica) : IClassFixture<FabricaWebPrue
     }
 
     [Fact]
+    public async Task DireccionInexistente_MuestraPaginaEnEspanol_RNF02()
+    {
+        var cliente = await AyudaSesion.ClienteConSesionAsync(fabrica, AyudaSesion.CorreoOperador, AyudaSesion.ContrasenaOperador);
+
+        var respuesta = await cliente.GetAsync("/no-existe");
+
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, respuesta.StatusCode);
+        var html = await respuesta.Content.ReadAsStringAsync();
+        Assert.Contains("Página no encontrada", html);
+        Assert.Contains("Volver al panel", html);
+    }
+
+    [Fact]
+    public async Task DireccionInexistente_SinSesion_LlevaAlLogin_RNF10()
+    {
+        // Sin sesión no se revela qué direcciones existen: la política global manda al Login.
+        var cliente = fabrica.CreateClient(new() { AllowAutoRedirect = false });
+
+        var respuesta = await cliente.GetAsync("/no-existe");
+
+        Assert.Equal(System.Net.HttpStatusCode.Redirect, respuesta.StatusCode);
+        Assert.StartsWith("/Login", respuesta.Headers.Location!.PathAndQuery);
+    }
+
+    [Fact]
     public void Configuracion_SeLeeDeAppsettings_Fase0()
     {
         var reglas = fabrica.Services.GetRequiredService<IOptions<OpcionesReglas>>().Value;

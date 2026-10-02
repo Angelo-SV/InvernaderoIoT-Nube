@@ -1,17 +1,29 @@
 @page
 @model ErrorModel
 @{
-    ViewData["Title"] = "Error";
+    var noEncontrada = Model.Codigo == 404;
+    ViewData["Title"] = noEncontrada ? "Página no encontrada" : "Error";
 }
 
-<h1 class="h3 text-danger">
-    <i class="bi bi-x-octagon" aria-hidden="true"></i> Ocurrió un error
-</h1>
-<p>No se pudo procesar la solicitud. Intente de nuevo; si el problema continúa, avise al administrador.</p>
-
-@if (Model.ShowRequestId)
+@if (noEncontrada)
 {
-    <p>
-        <strong>Identificador de la solicitud:</strong> <code>@Model.RequestId</code>
-    </p>
+    <h1 class="h3">
+        <i class="bi bi-signpost-split" aria-hidden="true"></i> Página no encontrada
+    </h1>
+    <p>La dirección que abrió no existe o el elemento ya no está disponible.</p>
+    <p><a href="/">Volver al panel</a></p>
+}
+else
+{
+    <h1 class="h3 text-danger">
+        <i class="bi bi-x-octagon" aria-hidden="true"></i> Ocurrió un error
+    </h1>
+    <p>No se pudo procesar la solicitud. Intente de nuevo; si el problema continúa, avise al administrador.</p>
+
+    @if (Model.ShowRequestId)
+    {
+        <p>
+            <strong>Identificador de la solicitud:</strong> <code>@Model.RequestId</code>
+        </p>
+    }
 }

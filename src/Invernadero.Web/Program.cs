@@ -125,9 +125,12 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error");
     app.UseHsts();
+    // En Desarrollo se trabaja con http://localhost:5209; fuera de él se exige HTTPS.
+    app.UseHttpsRedirection();
 }
 
-app.UseHttpsRedirection();
+// Errores como 404 (dirección inexistente) muestran la página de error en español (RNF-02).
+app.UseStatusCodePagesWithReExecute("/Error", "?codigo={0}");
 
 // Español de Costa Rica con punto decimal para toda la aplicación (RNF-02).
 var cultura = CulturaYMensajes.CrearCultura();
