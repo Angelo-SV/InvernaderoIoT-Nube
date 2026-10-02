@@ -4,7 +4,7 @@ Proyecto final del curso SC-935 Ingeniería del Software (Universidad Fidélitas
 Sistema web que monitorea y controla un invernadero de 3 zonas mediante MQTT, con dispositivos simulados
 (ESP32 en Wokwi para la Zona 1 y un simulador de consola para las zonas 2 y 3).
 
-> Estado: **Fase 5 — alertas**. Ver `docs/PLAN_DE_FASES.md` y la sección "Estado" de `CLAUDE.md`.
+> Estado: **Fase 6 — reportes, CSV, consumo de agua y riego programado**. Ver `docs/PLAN_DE_FASES.md` y la sección "Estado" de `CLAUDE.md`.
 
 ## Requisitos
 
@@ -44,6 +44,11 @@ tras 30 minutos sin uso (`Invernadero:MinutosSesion` en `appsettings.json`).
 | `/` (Panel) | Todos | Una tarjeta por zona en tiempo real (valores, rango ideal, conexión, modo, actuadores) con botones Encender/Apagar e interruptor Automático/Manual, y los últimos 10 eventos |
 | `/Zonas/Detalle/{id}` | Todos | Gráficas de las últimas 24 h, datos del perfil, los mismos controles y los eventos de la zona |
 | `/Alertas` | Todos | Alertas activas e históricas con filtros (zona, estado, fechas) y botón "Atender" con comentario. El encabezado muestra cuántas hay activas |
+| `/Reportes` | Todos (CSV solo Administrador) | **Historial**: gráfica de una variable por rango de fechas (máx. 31 días) y "Exportar CSV". **Resumen**: por zona, promedio / mínimo / máximo, minutos de riego, alertas y agua estimada (L) |
+
+**Riegos programados:** en el Detalle de cada zona se pueden programar riegos diarios (hora de Costa Rica y
+duración de 1 a 60 min). Solo se ejecutan con la zona en Automático y en línea, dentro de los 5 minutos siguientes a
+su hora (`Reglas:MinutosVentanaRiegoProgramado`); si no, quedan como "omitidos" en la bitácora.
 
 **Alertas:** se generan por valores fuera del rango del perfil (Advertencia; Crítica si se aleja más de 5 °C o
 15 puntos de humedad; la luz solo de 06:00 a 18:00), por zona desconectada (Crítica, se cierra sola al volver) y por
