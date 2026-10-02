@@ -6,10 +6,10 @@ namespace Invernadero.Web.Servicios;
 
 /// <summary>
 /// Revisa cada segundo el estado de las zonas (ESPECIFICACION_TECNICA.md §5.5):
-/// - zonas que dejaron de enviar lecturas (RF-18, RN-19, HU-16.1);
-/// - comandos que el dispositivo no confirmó a tiempo (RF-30);
+/// - zonas que dejaron de enviar lecturas, con su alerta (RF-18, RF-37, RN-19, HU-16.1);
+/// - comandos que el dispositivo no confirmó a tiempo, con su alerta (RF-30, RF-38);
 /// - riegos que cumplieron su duración (RN-07, RN-14, RF-31).
-/// En fases siguientes se agregan las alertas (Fase 5) y el riego programado (Fase 6).
+/// En la Fase 6 se agrega el riego programado.
 /// </summary>
 public class SupervisorService(
     EstadoZonasCache cache,
@@ -78,6 +78,10 @@ public class SupervisorService(
             var eventos = scope.ServiceProvider.GetRequiredService<ServicioEventos>();
             await eventos.RegistrarAsync(TipoEvento.ComandoNoConfirmado, mensaje,
                 zonaId: zona.ZonaId, actuador: vencido.Tipo, accion: accion, ct: ct);
+
+            // RF-38: alerta de Advertencia por el comando no confirmado.
+            var alertas = scope.ServiceProvider.GetRequiredService<ServicioAlertas>();
+            await alertas.RegistrarComandoNoConfirmadoAsync(zona.ZonaId, vencido.Tipo, mensaje, ct);
         }
     }
 
@@ -141,6 +145,10 @@ public class SupervisorService(
             var eventos = scope.ServiceProvider.GetRequiredService<ServicioEventos>();
             await eventos.RegistrarAsync(TipoEvento.Conexion,
                 $"{zona.Nombre} desconectada: sin lecturas por {limite.TotalSeconds:0} s.", zonaId: zona.ZonaId, ct: ct);
+
+            // RF-37: alerta Crítica de desconexión (se cierra sola al volver la conexión, RN-19).
+            var alertas = scope.ServiceProvider.GetRequiredService<ServicioAlertas>();
+            await alertas.RegistrarDesconexionAsync(zona.ZonaId, zona.Nombre, (int)limite.TotalSeconds, ct);
         }
     }
 }
