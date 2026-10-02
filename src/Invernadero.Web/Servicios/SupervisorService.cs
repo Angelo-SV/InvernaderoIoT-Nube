@@ -1,5 +1,7 @@
 using Invernadero.Web.Configuracion;
+using Invernadero.Web.Datos;
 using Invernadero.Web.Dominio;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace Invernadero.Web.Servicios;
@@ -149,6 +151,23 @@ public class SupervisorService(
             // RF-37: alerta Crítica de desconexión (se cierra sola al volver la conexión, RN-19).
             var alertas = scope.ServiceProvider.GetRequiredService<ServicioAlertas>();
             await alertas.RegistrarDesconexionAsync(zona.ZonaId, zona.Nombre, (int)limite.TotalSeconds, ct);
+
+            // Si la zona regaba al desconectarse, el periodo de riego se cierra a la hora de la última lectura:
+            // así los reportes no cuentan horas de riego sin confirmar (RF-44, RF-45; decisión de la Fase 6).
+            // Si al volver sigue regando, el procesador abre un periodo nuevo.
+            if (zona.Actuador(TipoActuador.Riego).Encendido && zona.UltimaLectura is not null)
+            {
+                var db = scope.ServiceProvider.GetRequiredService<InvernaderoDbContext>();
+                var abierto = await db.PeriodosRiego
+                    .Where(p => p.ZonaId == zona.ZonaId && p.FinUtc == null)
+                    .OrderByDescending(p => p.InicioUtc)
+                    .FirstOrDefaultAsync(ct);
+                if (abierto is not null)
+                {
+                    abierto.FinUtc = zona.UltimaLectura.FechaUtc < abierto.InicioUtc ? abierto.InicioUtc : zona.UltimaLectura.FechaUtc;
+                    await db.SaveChangesAsync(ct);
+                }
+            }
         }
     }
 }

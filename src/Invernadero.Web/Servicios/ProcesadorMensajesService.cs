@@ -133,6 +133,7 @@ public class ProcesadorMensajesService(
                     var eventos = scope.ServiceProvider.GetRequiredService<ServicioEventos>();
                     await eventos.RegistrarAsync(TipoEvento.Conexion, $"{zona.Nombre} volvió a estar en línea.", zonaId: zona.ZonaId, ct: ct);
                     await alertas.CerrarDesconexionAsync(zona.ZonaId, ct);
+                    await ReabrirPeriodoRiegoSiSigueEncendidoAsync(scope.ServiceProvider, zona, mensaje.RecibidoUtc, ct);
                     logger.LogInformation("{Zona} volvió a estar en línea.", zona.Nombre);
                 }
 
@@ -147,6 +148,33 @@ public class ProcesadorMensajesService(
 
         logger.LogDebug("Lectura guardada de {Dispositivo}: T={Temperatura} HA={HumedadAire} HS={HumedadSuelo} L={Luz}",
             dispositivoId, lectura.Temperatura, lectura.HumedadAire, lectura.HumedadSuelo, lectura.Luz);
+    }
+
+    /// <summary>
+    /// Al desconectarse, el supervisor cierra el periodo de riego abierto. Si al volver la conexión
+    /// el riego sigue encendido, se abre un periodo nuevo desde ahora con el mismo origen (RF-44, RF-45).
+    /// </summary>
+    private static async Task ReabrirPeriodoRiegoSiSigueEncendidoAsync(
+        IServiceProvider servicios, InstantaneaZona zona, DateTime ahoraUtc, CancellationToken ct)
+    {
+        var riego = zona.Actuador(TipoActuador.Riego);
+        if (!riego.Encendido)
+        {
+            return;
+        }
+
+        var db = servicios.GetRequiredService<InvernaderoDbContext>();
+        var hayAbierto = await db.PeriodosRiego.AnyAsync(p => p.ZonaId == zona.ZonaId && p.FinUtc == null, ct);
+        if (!hayAbierto)
+        {
+            db.PeriodosRiego.Add(new PeriodoRiego
+            {
+                ZonaId = zona.ZonaId,
+                InicioUtc = ahoraUtc,
+                Origen = riego.OrigenEncendido ?? OrigenAccion.Manual
+            });
+            await db.SaveChangesAsync(ct);
+        }
     }
 
     /// <summary>
