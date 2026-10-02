@@ -1,21 +1,17 @@
 // Panel en tiempo real (RF-21, HU-08) y controles de las zonas (RF-26, RF-27, HU-10, HU-11).
 // Lo usan el Panel y el Detalle de zona.
-// - Se conecta al hub de SignalR y actualiza las tarjetas (_TarjetaZona.cshtml) y "Últimos eventos".
+// - Usa la conexión SignalR compartida (tiempo-real.js, cargada por el layout) y actualiza
+//   las tarjetas (_TarjetaZona.cshtml) y "Últimos eventos".
 // - Los botones Encender/Apagar y el interruptor de modo envían un POST con fetch y el token antiforgery.
 "use strict";
 
 (function () {
-    const indicador = document.getElementById("estado-tiempo-real");
+    const conexion = window.tiempoReal;
+    if (!conexion) return;
 
     // Íconos y textos de cada estado (siempre ícono + texto, RNF-05).
     const iconosConexion = { EnLinea: "bi-wifi", Desconectada: "bi-wifi-off", SinDatos: "bi-question-circle" };
     const textosRango = { bajo: "Bajo el mínimo", alto: "Sobre el máximo" };
-
-    function mostrarEstado(texto, esProblema) {
-        if (!indicador) return;
-        indicador.textContent = texto;
-        indicador.classList.toggle("texto-critico", esProblema);
-    }
 
     // Crea "<i class='bi ...'></i> texto" sin usar innerHTML con datos del servidor.
     function iconoYTexto(elemento, claseIcono, texto) {
@@ -203,23 +199,10 @@
         mostrarMensaje(zonaId, resultado.ok ? "" : resultado.mensaje, true);
     });
 
-    // ---------- Conexión con el hub ----------
-    const conexion = new signalR.HubConnectionBuilder()
-        .withUrl("/hubs/invernadero")
-        .withAutomaticReconnect()
-        .build();
-
+    // ---------- Eventos que interesan a esta pantalla (la conexión la inicia tiempo-real.js) ----------
     conexion.on("lectura", alRecibirLectura);
     conexion.on("estadoZona", alRecibirEstadoZona);
     conexion.on("actuador", alRecibirActuador);
     conexion.on("evento", alRecibirEvento);
     conexion.on("comandoFallido", alRecibirComandoFallido);
-
-    conexion.onreconnecting(() => mostrarEstado("Reconectando…", true));
-    conexion.onreconnected(() => mostrarEstado("Tiempo real activo", false));
-    conexion.onclose(() => mostrarEstado("Sin conexión en tiempo real. Recargue la página.", true));
-
-    conexion.start()
-        .then(() => mostrarEstado("Tiempo real activo", false))
-        .catch(() => mostrarEstado("No se pudo conectar en tiempo real. Recargue la página.", true));
 })();

@@ -1,3 +1,9 @@
+@inject ServicioAlertas ServicioAlertas
+@{
+    var conSesion = User.Identity?.IsAuthenticated == true;
+    // Número de alertas activas para el encabezado (RF-42). Después lo actualiza tiempo-real.js.
+    var alertasActivas = conSesion ? await ServicioAlertas.ContarActivasAsync() : 0;
+}
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -13,13 +19,13 @@
 <body>
     <header>
         @* Barra superior con menú de un solo nivel (RNF-01). Los enlaces de Admin solo se ven con ese rol,
-           pero la protección real está en el servidor (RNF-11). El badge de alertas llega en la Fase 5. *@
+           pero la protección real está en el servidor (RNF-11). "Alertas" muestra el número de alertas activas (RF-42). *@
         <nav class="navbar navbar-expand-md navbar-dark barra-invernadero mb-3">
             <div class="container">
                 <a class="navbar-brand" asp-area="" asp-page="/Index">
                     <i class="bi bi-flower1" aria-hidden="true"></i> Invernadero Inteligente
                 </a>
-                @if (User.Identity?.IsAuthenticated == true)
+                @if (conSesion)
                 {
                     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menuPrincipal" aria-controls="menuPrincipal"
                             aria-expanded="false" aria-label="Mostrar u ocultar el menú">
@@ -29,6 +35,13 @@
                         <ul class="navbar-nav me-auto">
                             <li class="nav-item">
                                 <a class="nav-link" asp-page="/Index"><i class="bi bi-grid" aria-hidden="true"></i> Panel</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-page="/Alertas" title="Alertas activas">
+                                    <i class="bi bi-bell" aria-hidden="true"></i> Alertas
+                                    <span id="contador-alertas" class="badge ms-1 @(alertasActivas > 0 ? "text-bg-danger" : "text-bg-light")"
+                                          aria-label="alertas activas">@alertasActivas</span>
+                                </a>
                             </li>
                             @if (User.IsInRole("Administrador"))
                             {
@@ -97,6 +110,12 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    @if (conSesion)
+    {
+        @* Conexión de tiempo real para todas las pantallas (contador de alertas; panel.js la reutiliza). *@
+        <script src="~/lib/signalr/signalr.min.js"></script>
+        <script src="~/js/tiempo-real.js" asp-append-version="true"></script>
+    }
 
     @await RenderSectionAsync("Scripts", required: false)
 </body>

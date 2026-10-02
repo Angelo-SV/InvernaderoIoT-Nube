@@ -1,4 +1,8 @@
 using System.Net;
+using Invernadero.Web.Datos;
+using Invernadero.Web.Dominio;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Invernadero.Tests;
 
@@ -57,6 +61,41 @@ public class PanelWebTests(FabricaWebPruebas fabrica) : IClassFixture<FabricaWeb
 
         Assert.NotEqual(HttpStatusCode.OK, sinSesion.StatusCode);
         Assert.Equal(HttpStatusCode.OK, autorizado.StatusCode);
+    }
+
+    [Fact]
+    public async Task Encabezado_MuestraElNumeroDeAlertasActivas_RF42()
+    {
+        int activas;
+        using (var scope = fabrica.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<InvernaderoDbContext>();
+            var zona = await db.Zonas.FirstAsync();
+            db.Alertas.Add(new Alerta
+            {
+                ZonaId = zona.Id, Tipo = TipoAlerta.FueraDeRango, Variable = Variable.Temperatura,
+                Severidad = Severidad.Advertencia, Estado = EstadoAlerta.Activa,
+                Mensaje = "Prueba", FechaCreacionUtc = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+            activas = await db.Alertas.CountAsync(a => a.Estado == EstadoAlerta.Activa);
+        }
+        var cliente = await AyudaSesion.ClienteConSesionAsync(fabrica, AyudaSesion.CorreoOperador, AyudaSesion.ContrasenaOperador);
+
+        var html = await cliente.GetStringAsync("/Cuenta/CambiarContrasena"); // cualquier pantalla con sesión
+
+        Assert.Matches($"id=\"contador-alertas\" class=\"badge ms-1 text-bg-danger\"\\s+aria-label=\"alertas activas\">{activas}</span>", html);
+        Assert.Contains("/js/tiempo-real.js", html);
+    }
+
+    [Fact]
+    public async Task Login_NoCargaElTiempoReal()
+    {
+        var html = await AyudaSesion.CrearCliente(fabrica).GetStringAsync("/Login");
+
+        // (El "importmap" de la plantilla lista todos los .js del sitio; lo que importa es que no se cargue con <script src>.)
+        Assert.DoesNotContain("<script src=\"/js/tiempo-real.js", html);
+        Assert.DoesNotContain("contador-alertas", html);
     }
 
     private static int CantidadDe(string texto, string buscado)
