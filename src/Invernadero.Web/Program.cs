@@ -142,7 +142,9 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapStaticAssets();
+// Los archivos estáticos (CSS, JS, íconos) son públicos: la página de Login los necesita antes de
+// iniciar sesión. Sin esto, la política global de autorización los redirigiría a /Login.
+app.MapStaticAssets().AllowAnonymous();
 app.MapRazorPages()
    .WithStaticAssets();
 app.MapHub<InvernaderoHub>("/hubs/invernadero");

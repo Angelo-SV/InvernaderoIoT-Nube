@@ -27,6 +27,28 @@ public class SeguridadTests(FabricaWebPruebas fabrica) : IClassFixture<FabricaWe
     }
 
     [Fact]
+    public async Task ArchivosEstaticosDelLogin_SeSirvenSinSesion()
+    {
+        // Regresión: la política global de autorización redirigía CSS y JS a /Login,
+        // y la página de inicio de sesión se veía sin estilos y sin scripts.
+        var cliente = AyudaSesion.CrearCliente(fabrica);
+        var html = await cliente.GetStringAsync("/Login");
+        var archivos = System.Text.RegularExpressions.Regex.Matches(html, "(?:href|src)=\"(/[^\"]+\\.(?:css|js))\"")
+            .Select(m => m.Groups[1].Value)
+            .ToList();
+
+        Assert.Contains(archivos, a => a.Contains("bootstrap.min") && a.EndsWith(".css"));
+        Assert.Contains(archivos, a => a.Contains("jquery.min") && a.EndsWith(".js"));
+        foreach (var archivo in archivos)
+        {
+            var respuesta = await cliente.GetAsync(archivo);
+            Assert.True(respuesta.StatusCode == HttpStatusCode.OK, $"{archivo} respondió {(int)respuesta.StatusCode}");
+            var tipo = respuesta.Content.Headers.ContentType?.MediaType;
+            Assert.True(tipo is "text/css" or "text/javascript" or "application/javascript", $"{archivo} llegó como {tipo}");
+        }
+    }
+
+    [Fact]
     public async Task LoginCorrecto_EntraAlPanel_HU01()
     {
         var cliente = AyudaSesion.CrearCliente(fabrica);
