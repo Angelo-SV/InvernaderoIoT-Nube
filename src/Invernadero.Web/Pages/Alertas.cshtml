@@ -1,0 +1,170 @@
+@page
+@model AlertasModel
+@using Invernadero.Web.Dominio
+@{
+    ViewData["Title"] = "Alertas";
+}
+
+<h1 class="h3 mb-3"><i class="bi bi-bell" aria-hidden="true"></i> Alertas</h1>
+
+@* Filtros por zona, estado y rango de fechas (HU-18.1). Se envían por GET para poder compartir la dirección. *@
+<form method="get" class="row g-2 align-items-end mb-3">
+    <div class="col-sm-6 col-lg-3">
+        <label asp-for="ZonaId" class="form-label small mb-1">Zona</label>
+        <select asp-for="ZonaId" asp-items="Model.Zonas" class="form-select form-select-sm">
+            <option value="">Todas las zonas</option>
+        </select>
+    </div>
+    <div class="col-sm-6 col-lg-2">
+        <label asp-for="Estado" class="form-label small mb-1">Estado</label>
+        <select asp-for="Estado" class="form-select form-select-sm">
+            <option value="Activa">Activas</option>
+            <option value="Atendida">Atendidas</option>
+            <option value="Todas">Todas</option>
+        </select>
+    </div>
+    <div class="col-sm-6 col-lg-2">
+        <label asp-for="Desde" class="form-label small mb-1">Desde</label>
+        <input asp-for="Desde" type="date" class="form-control form-control-sm" />
+    </div>
+    <div class="col-sm-6 col-lg-2">
+        <label asp-for="Hasta" class="form-label small mb-1">Hasta</label>
+        <input asp-for="Hasta" type="date" class="form-control form-control-sm" />
+    </div>
+    <div class="col-lg-3">
+        <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-funnel" aria-hidden="true"></i> Filtrar</button>
+        <a asp-page="/Alertas" class="btn btn-outline-secondary btn-sm">Limpiar</a>
+    </div>
+</form>
+
+@if (Model.ErrorFiltro is not null)
+{
+    <div class="alert alert-warning" role="alert"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> @Model.ErrorFiltro</div>
+}
+else if (Model.Filas.Count == 0)
+{
+    <div class="alert alert-secondary" role="status">No hay alertas con estos filtros.</div>
+}
+else
+{
+    @if (Model.HayMasDeLasMostradas)
+    {
+        <div class="alert alert-info small" role="status">
+            Se muestran las @AlertasModel.MaximoFilas alertas más recientes. Use los filtros para ver otras.
+        </div>
+    }
+
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Severidad</th>
+                    <th>Tipo</th>
+                    <th>Zona</th>
+                    <th>Variable / actuador</th>
+                    <th>Valor</th>
+                    <th>Umbral</th>
+                    <th>Fecha</th>
+                    <th>Estado</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var f in Model.Filas)
+                {
+                    <tr>
+                        <td>
+                            @if (f.Severidad == Severidad.Critica)
+                            {
+                                <span class="badge text-bg-danger"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i> Crítica</span>
+                            }
+                            else
+                            {
+                                <span class="badge text-bg-warning"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> Advertencia</span>
+                            }
+                        </td>
+                        <td>@TextosInterfaz.TipoAlerta(f.Tipo)</td>
+                        <td>@f.Zona</td>
+                        <td>@f.QueMide</td>
+                        <td>@(f.Valor ?? "—")</td>
+                        <td>@(f.Umbral ?? "—")</td>
+                        <td class="small">@f.Fecha</td>
+                        <td>
+                            @if (f.Estado == EstadoAlerta.Activa)
+                            {
+                                <span class="texto-critico"><i class="bi bi-bell-fill" aria-hidden="true"></i> Activa</span>
+                            }
+                            else
+                            {
+                                <span class="texto-normal"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Atendida</span>
+                                <div class="small text-muted">
+                                    por @f.AtendidaPor · @f.FechaAtencion
+                                    @if (f.Comentario is not null)
+                                    {
+                                        <div>«@f.Comentario»</div>
+                                    }
+                                </div>
+                            }
+                        </td>
+                        <td class="text-end">
+                            @if (f.Estado == EstadoAlerta.Activa)
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-success"
+                                        data-bs-toggle="modal" data-bs-target="#modalAtender"
+                                        data-alerta-id="@f.Id" data-alerta-mensaje="@f.Zona: @f.Mensaje">
+                                    <i class="bi bi-check2" aria-hidden="true"></i> Atender
+                                </button>
+                            }
+                        </td>
+                    </tr>
+                    <tr class="small text-muted border-top-0">
+                        <td></td>
+                        <td colspan="8">@f.Mensaje</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@* Modal "Atender" con comentario opcional (RF-41, HU-18.2). El POST lleva el token antiforgery (RNF-12)
+   y los filtros actuales para volver a la misma lista. *@
+<div class="modal fade" id="modalAtender" tabindex="-1" aria-labelledby="tituloAtender" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="post" asp-page-handler="Atender" class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="tituloAtender">Atender alerta</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small" id="mensajeAlerta"></p>
+                <input type="hidden" name="alertaId" id="alertaId" />
+                <input type="hidden" asp-for="ZonaId" />
+                <input type="hidden" asp-for="Estado" />
+                <input type="hidden" asp-for="Desde" />
+                <input type="hidden" asp-for="Hasta" />
+                <label for="comentario" class="form-label">Comentario (opcional)</label>
+                <textarea name="comentario" id="comentario" class="form-control" rows="3"
+                          maxlength="@ServicioAlertas.LongitudMaximaComentario"
+                          placeholder="Por ejemplo: se revisó el sensor y se abrió la ventilación."></textarea>
+                <div class="form-text">Hasta @ServicioAlertas.LongitudMaximaComentario caracteres. Quedará registrado quién la atendió y cuándo.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-success"><i class="bi bi-check2" aria-hidden="true"></i> Marcar como atendida</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Al abrir el modal, se copia el id y el mensaje de la alerta elegida.
+        document.getElementById("modalAtender").addEventListener("show.bs.modal", (evento) => {
+            const boton = evento.relatedTarget;
+            document.getElementById("alertaId").value = boton.dataset.alertaId;
+            document.getElementById("mensajeAlerta").textContent = boton.dataset.alertaMensaje;
+            document.getElementById("comentario").value = "";
+        });
+    </script>
+}
