@@ -110,6 +110,33 @@ public class ReportesModel(
         });
     }
 
+    /// <summary>
+    /// Descarga las lecturas del historial en CSV (RF-43, nota N2). Solo para el Administrador:
+    /// el rol se valida aquí, en el servidor, aunque el botón ya esté oculto para el Operador (RNF-11).
+    /// </summary>
+    public async Task<IActionResult> OnGetCsvAsync(CancellationToken ct)
+    {
+        if (!User.IsInRole(nameof(Rol.Administrador)))
+        {
+            return Forbid(); // la cookie lo envía a /AccesoDenegado (403)
+        }
+
+        var zona = ZonaId is null ? null : await db.Zonas.AsNoTracking().SingleOrDefaultAsync(z => z.Id == ZonaId, ct);
+        var error = zona is null ? "Elija una zona." : Desde is null || Hasta is null ? "Elija el rango de fechas."
+            : ServicioReportes.ValidarRango(Desde.Value, Hasta.Value);
+        if (error is not null)
+        {
+            TempData["Error"] = error;
+            return RedirectToPage(new { Pestana = "Historial", ZonaId, Variable, Desde, Hasta });
+        }
+
+        var nombreArchivo = $"historial-{zona!.DispositivoId}-{Desde:yyyy-MM-dd}-a-{Hasta:yyyy-MM-dd}.csv";
+        Response.ContentType = "text/csv; charset=utf-8";
+        Response.Headers.ContentDisposition = $"attachment; filename=\"{nombreArchivo}\"";
+        await reportes.EscribirCsvAsync(zona.Id, Desde!.Value, Hasta!.Value, Response.Body, ct);
+        return new EmptyResult();
+    }
+
     /// <summary>Formatea una estadística: "22.1 / 20 / 24" o "—" si no hubo lecturas.</summary>
     public static string Formato(EstadisticaVariable e, string numeros = "0.#") =>
         e.Promedio is null ? "—" : $"{e.Promedio.Value.ToString(numeros)} / {e.Minimo!.Value.ToString(numeros)} / {e.Maximo!.Value.ToString(numeros)}";

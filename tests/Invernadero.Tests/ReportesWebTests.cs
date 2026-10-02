@@ -92,6 +92,52 @@ public class ReportesWebTests(FabricaWebPruebas fabrica) : IClassFixture<Fabrica
         Assert.Contains("<strong>20</strong>", html); // 10 min de riego × 2 L/min
     }
 
+    // ---------------- CSV (RF-43, nota N2, RNF-11) ----------------
+
+    private static string Hoy => DateTime.UtcNow.AddHours(-6).ToString("yyyy-MM-dd"); // fecha de Costa Rica
+
+    [Fact]
+    public async Task BotonCsv_SoloLoVeElAdministrador_N2()
+    {
+        var zona = await PrepararLecturasZona2Async();
+        var url = $"/Reportes?ZonaId={zona}&Desde={Hoy}&Hasta={Hoy}";
+        var admin = await AyudaSesion.ClienteConSesionAsync(fabrica, AyudaSesion.CorreoAdmin, AyudaSesion.ContrasenaAdmin);
+
+        Assert.Contains("Exportar CSV", await admin.GetStringAsync(url));
+        Assert.DoesNotContain("Exportar CSV", await (await OperadorAsync()).GetStringAsync(url));
+    }
+
+    [Fact]
+    public async Task Csv_ElAdministradorLoDescarga_ConBomYEncabezado()
+    {
+        var zona = await PrepararLecturasZona2Async();
+        var admin = await AyudaSesion.ClienteConSesionAsync(fabrica, AyudaSesion.CorreoAdmin, AyudaSesion.ContrasenaAdmin);
+
+        var respuesta = await admin.GetAsync($"/Reportes?handler=Csv&ZonaId={zona}&Desde={Hoy}&Hasta={Hoy}");
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Equal("text/csv", respuesta.Content.Headers.ContentType?.MediaType);
+        Assert.Contains($"historial-sim-zona2-{Hoy}-a-{Hoy}.csv", respuesta.Content.Headers.ContentDisposition?.ToString());
+        var bytes = await respuesta.Content.ReadAsByteArrayAsync();
+        Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, bytes[..3]);
+        var texto = System.Text.Encoding.UTF8.GetString(bytes[3..]);
+        Assert.StartsWith("FechaHoraCostaRica,Zona,Temperatura,HumedadAire,HumedadSuelo,Luz", texto);
+        Assert.Contains("\"Zona 2 · Lechuga\"", texto);
+    }
+
+    [Fact]
+    public async Task Csv_ElOperadorRecibe403_RNF11()
+    {
+        var zona = await PrepararLecturasZona2Async();
+        var operador = await OperadorAsync();
+
+        var respuesta = await operador.GetAsync($"/Reportes?handler=Csv&ZonaId={zona}&Desde={Hoy}&Hasta={Hoy}");
+
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+        Assert.StartsWith("/AccesoDenegado", respuesta.Headers.Location!.PathAndQuery, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(HttpStatusCode.Forbidden, (await operador.GetAsync(respuesta.Headers.Location)).StatusCode);
+    }
+
     [Fact]
     public async Task Menu_TieneEnlaceAReportes()
     {

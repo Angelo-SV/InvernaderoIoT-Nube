@@ -61,6 +61,15 @@
                     (promedios cada @(h.Cubeta.TotalHours >= 1 ? "hora" : $"{h.Cubeta.TotalMinutes:0} minutos"), hora de Costa Rica)
                 </small>
             </h2>
+            @* Exportar CSV: solo el Administrador (RF-43, nota N2). El servidor también lo verifica. *@
+            @if (User.IsInRole("Administrador") && h.HayDatos)
+            {
+                <a class="btn btn-outline-success btn-sm" asp-page="/Reportes" asp-page-handler="Csv"
+                   asp-route-ZonaId="@Model.ZonaId" asp-route-Desde="@Model.Desde?.ToString("yyyy-MM-dd")"
+                   asp-route-Hasta="@Model.Hasta?.ToString("yyyy-MM-dd")">
+                    <i class="bi bi-filetype-csv" aria-hidden="true"></i> Exportar CSV
+                </a>
+            }
         </div>
 
         @if (!h.HayDatos)
