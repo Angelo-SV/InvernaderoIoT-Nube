@@ -202,6 +202,8 @@ docs/                         Requerimientos, especificación, plan de fases, tr
 | `docs/TRAZABILIDAD.md` | Cada requerimiento con su prueba o evidencia, y las mediciones de rendimiento |
 | `docs/GUION_DEMO.md` | Guion de la demostración de 5 minutos |
 | `docs/capturas/` | Capturas de cada pantalla |
+| `docs/Manual_de_usuario.docx` | Manual de usuario en Word, con capturas, para quien usa el sistema por primera vez |
+| `docs/Guia_del_codigo.docx` | Guía en Word que explica qué hace cada parte del código (web, simulador y firmware) |
 
 ## Librerías de terceros
 
