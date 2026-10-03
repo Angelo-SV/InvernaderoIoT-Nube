@@ -1,116 +1,215 @@
 # Invernadero Inteligente con IoT
 
-Proyecto final del curso SC-935 Ingeniería del Software (Universidad Fidélitas).
-Sistema web que monitorea y controla un invernadero de 3 zonas mediante MQTT, con dispositivos simulados
-(ESP32 en Wokwi para la Zona 1 y un simulador de consola para las zonas 2 y 3).
+Proyecto final del curso **SC-935 Ingeniería del Software** (Universidad Fidélitas), tema "Desarrollo de Aplicaciones con IoT".
 
-> Estado: **Fase 6 — reportes, CSV, consumo de agua y riego programado**. Ver `docs/PLAN_DE_FASES.md` y la sección "Estado" de `CLAUDE.md`.
+Sistema web que **monitorea y controla un invernadero de 3 zonas**. Cada zona tiene 4 sensores (temperatura,
+humedad del aire, humedad del suelo y luz) y 3 actuadores (riego, ventilación e iluminación). Los dispositivos son
+simulados: la **Zona 1** es un ESP32 en [Wokwi](https://wokwi.com) y las **Zonas 2 y 3** las alimenta un simulador de consola.
+
+> Estado: **completo (Fases 0 a 7)**. Ver `docs/PLAN_DE_FASES.md` y `docs/TRAZABILIDAD.md`.
+
+## Cómo funciona
+
+```
+ ESP32 en Wokwi (Zona 1) ─┐                         ┌─> SQLite (lecturas, alertas, eventos…)
+                          ├─ MQTT ─> broker.hivemq ─┤
+ Simulador (Zonas 2 y 3) ─┘   <── comandos ───────  └─> App web (ASP.NET Core) ─ SignalR ─> navegador
+```
+
+1. Los dispositivos publican una **lectura cada 5 s** en `fidelitas-sc935-invernadero/{dispositivo}/lecturas`.
+2. La web la **valida y guarda**, evalúa **alertas** y, si la zona está en **Automático**, las **reglas** (riego,
+   ventilación, luz).
+3. Si una regla o un usuario decide cambiar un actuador, la web publica un **comando**. El dispositivo lo aplica y responde
+   con su **estado**.
+4. Todo cambio se envía al navegador **en tiempo real**, sin recargar la página.
 
 ## Requisitos
 
-- Windows 10/11
-- [.NET SDK 10](https://dotnet.microsoft.com/download) (el archivo `global.json` fija la versión 10.0.x)
-- Herramienta de migraciones de EF Core:
-  ```bash
-  dotnet tool install --global dotnet-ef     # si no la tiene
-  dotnet tool update --global dotnet-ef      # si tiene una versión anterior a la 10
-  ```
-- Conexión a internet (para el broker MQTT público `broker.hivemq.com`)
+| Qué | Para qué | Cómo comprobarlo |
+|---|---|---|
+| Windows 10 u 11 | Sistema operativo del proyecto | — |
+| [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0) | Compilar y ejecutar | `dotnet --version` → `10.0.x` |
+| Git | Clonar el repositorio | `git --version` |
+| Internet | Usar el broker MQTT público `broker.hivemq.com` | — |
+| Un navegador actual (Chrome, Edge o Firefox) | Usar el sistema | — |
+| Cuenta gratuita en [wokwi.com](https://wokwi.com) | Solo para la Zona 1 (opcional) | — |
 
-## Cómo ejecutar
+No hace falta instalar SQL Server, Docker ni Node.js: la base de datos es un archivo SQLite que se crea solo.
 
-```bash
-dotnet build                                      # compilar toda la solución
-dotnet test                                       # ejecutar las pruebas
-dotnet run --project src/Invernadero.Web          # levantar la app web → http://localhost:5209
-dotnet run --project src/Invernadero.Simulador    # levantar el simulador (zonas 2 y 3)
+## Instalación y primera ejecución (unos 10 minutos)
+
+Abra una terminal (PowerShell) y ejecute:
+
+```powershell
+git clone <url-del-repositorio> InvernaderoIoT
+cd InvernaderoIoT
+dotnet build        # compila toda la solución; debe terminar con "0 Errores"
+dotnet test         # ejecuta ~290 pruebas automáticas; deben pasar todas
 ```
 
-Para usar HTTPS (`--launch-profile https`), confíe primero en el certificado de desarrollo:
-`dotnet dev-certs https --trust`.
+**1. Levante la aplicación web** (deje esta terminal abierta):
 
-**Base de datos:** al arrancar, la web crea o actualiza sola el archivo `src/Invernadero.Web/invernadero.db`
-(SQLite) y carga los datos iniciales (3 zonas, 3 perfiles, 2 usuarios). Para empezar desde cero, detenga la web
-y borre `invernadero.db`, `invernadero.db-shm` e `invernadero.db-wal`.
+```powershell
+dotnet run --project src/Invernadero.Web
+```
 
-**Inicio de sesión:** todas las páginas piden iniciar sesión (ver "Usuarios de desarrollo"). La sesión expira
-tras 30 minutos sin uso (`Invernadero:MinutosSesion` en `appsettings.json`).
-
-**Pantallas disponibles:**
-
-| Ruta | Quién | Para qué |
-|---|---|---|
-| `/Login` | Todos | Iniciar sesión |
-| `/` (Panel) | Todos | Una tarjeta por zona en tiempo real (valores, rango ideal, conexión, modo, actuadores) con botones Encender/Apagar e interruptor Automático/Manual, y los últimos 10 eventos |
-| `/Zonas/Detalle/{id}` | Todos | Gráficas de las últimas 24 h, datos del perfil, los mismos controles y los eventos de la zona |
-| `/Alertas` | Todos | Alertas activas e históricas con filtros (zona, estado, fechas) y botón "Atender" con comentario. El encabezado muestra cuántas hay activas |
-| `/Reportes` | Todos (CSV solo Administrador) | **Historial**: gráfica de una variable por rango de fechas (máx. 31 días) y "Exportar CSV". **Resumen**: por zona, promedio / mínimo / máximo, minutos de riego, alertas y agua estimada (L) |
-
-**Riegos programados:** en el Detalle de cada zona se pueden programar riegos diarios (hora de Costa Rica y
-duración de 1 a 60 min). Solo se ejecutan con la zona en Automático y en línea, dentro de los 5 minutos siguientes a
-su hora (`Reglas:MinutosVentanaRiegoProgramado`); si no, quedan como "omitidos" en la bitácora.
-
-**Alertas:** se generan por valores fuera del rango del perfil (Advertencia; Crítica si se aleja más de 5 °C o
-15 puntos de humedad; la luz solo de 06:00 a 18:00), por zona desconectada (Crítica, se cierra sola al volver) y por
-comando no confirmado (Advertencia). Hay una sola alerta activa por zona y variable.
-
-**Reglas automáticas (zonas en modo Automático):** riego si el suelo está bajo el mínimo (dura lo que diga el perfil y
-espera antes de repetir), ventilación sobre el máximo de temperatura (se apaga 2 °C por debajo) e iluminación de
-06:00 a 18:00 si falta luz. Un riego manual se apaga solo a los 10 minutos (`Reglas:DuracionMaximaRiegoManualMin`).
-Un comando que el dispositivo no confirma en 10 s se muestra como fallido.
-| `/Admin/Usuarios` | Administrador | Crear, editar, activar/desactivar usuarios y restablecer contraseñas |
-| `/Admin/ZonasPerfiles` | Administrador | Zonas (dispositivo, perfil, caudal, activar/desactivar) y perfiles de cultivo |
-| `/Cuenta/CambiarContrasena` | Todos | Cambiar la propia contraseña (menú del usuario) |
-### Simulador (zonas 2 y 3)
-
-Publica una lectura por dispositivo cada 5 s y responde a los comandos. Teclas:
-
-| Tecla | Acción |
-|---|---|
-| `2` / `3` | Seleccionar sim-zona2 / sim-zona3 |
-| `C` | Calor extremo: +12 °C durante 2 minutos |
-| `S` | Sequía: el suelo baja 3 puntos por tick hasta 15 % |
-| `D` | Desconectar / reconectar (deja de publicar) |
-| `F` | Fallo de confirmación (ignora los comandos) |
-| `N` | Volver a normal |
-| `Q` | Salir |
-
-### ESP32 en Wokwi (zona 1)
-
-Ver `firmware/esp32-zona1/README.md`.
-
-### Herramienta opcional para pruebas: MQTT Explorer
-
-[MQTT Explorer](https://mqtt-explorer.com) (gratuito) permite ver los mensajes y publicar a mano.
-Conéctese a `broker.hivemq.com`, puerto `1883`, y revise el tema `fidelitas-sc935-invernadero/#`.
-
-## Usuarios de desarrollo
-
-Se crean automáticamente con la base de datos (solo para desarrollo):
+Cuando vea `Now listening on: http://localhost:5209` y `Conectado al broker MQTT…`, abra
+**http://localhost:5209** e inicie sesión con un usuario de prueba:
 
 | Correo | Contraseña | Rol |
 |---|---|---|
 | `admin@invernadero.local` | `Admin123!` | Administrador |
 | `operador@invernadero.local` | `Operador123!` | Operador |
 
-## Estructura
+Verá el **Panel** con las 3 zonas en "Sin datos": todavía ningún dispositivo está enviando lecturas.
+
+**2. Levante el simulador** en **otra** terminal:
+
+```powershell
+dotnet run --project src/Invernadero.Simulador
+```
+
+A los pocos segundos, las **Zonas 2 y 3** pasan a **En línea** y sus valores cambian cada 5 s, sin recargar la página.
+
+**3. (Opcional) Levante la Zona 1 en Wokwi:** siga `firmware/esp32-zona1/README.md`. En unos 5 minutos la Zona 1
+también queda En línea. Si no tiene tiempo para Wokwi, vea "Sin Wokwi" en **Solución de problemas**.
+
+Para detener la web o el simulador, presione `Ctrl+C` en su terminal. En el simulador también sirve la tecla `Q`.
+
+## Qué puede hacer cada rol
+
+| Pantalla | Ruta | Operador | Administrador |
+|---|---|---|---|
+| Inicio de sesión | `/Login` | ✔ | ✔ |
+| **Panel**: una tarjeta por zona en tiempo real, con controles Encender/Apagar, modo Automático/Manual y los últimos 10 eventos | `/` | ✔ | ✔ |
+| **Detalle de zona**: gráficas de 24 h con los límites del perfil, controles, eventos de la zona y riegos programados | `/Zonas/Detalle/{id}` | ✔ | ✔ |
+| **Alertas**: activas e históricas, con filtros por zona, estado y fechas, y el botón "Atender" con un comentario | `/Alertas` | ✔ | ✔ |
+| **Reportes**: historial por fechas (gráfica) y resumen por zona (promedios, riego, alertas, agua) | `/Reportes` | ✔ | ✔ |
+| Exportar CSV del historial | `/Reportes` | — | ✔ |
+| **Usuarios**: crear, editar, activar/desactivar y restablecer contraseña | `/Admin/Usuarios` | — (403) | ✔ |
+| **Zonas y perfiles**: zonas (dispositivo, perfil, caudal) y perfiles de cultivo (rangos, riego) | `/Admin/ZonasPerfiles` | — (403) | ✔ |
+| Cambiar la propia contraseña (menú del usuario) | `/Cuenta/CambiarContrasena` | ✔ | ✔ |
+
+La sesión expira tras 30 minutos sin uso. Todas las fechas se muestran en **hora de Costa Rica**.
+
+### Reglas automáticas (zonas en modo Automático)
+
+- **Riego:** se enciende si el suelo está bajo el mínimo del perfil. Dura lo que diga el perfil (2 min por defecto)
+  y no se repite antes del tiempo de espera (15 min).
+- **Ventilación:** se enciende sobre el máximo de temperatura y se apaga 2 °C por debajo del máximo.
+- **Iluminación:** se enciende si falta luz, solo de 06:00 a 18:00. Se apaga fuera de esa franja o con el mínimo + 100 lx.
+- **Riego manual:** se apaga solo a los 10 minutos como máximo.
+- **Comandos:** si el dispositivo no confirma uno en 10 s, se muestra como fallido y se genera una alerta.
+- **Modo Manual:** las reglas no actúan, pero las alertas siguen funcionando.
+- **Riegos programados:** se crean desde el Detalle de zona (hora y duración). Se ejecutan solo con la zona en
+  Automático y En línea, dentro de los 5 minutos siguientes a su hora; si no, quedan como "omitidos" en la bitácora.
+
+### Alertas
+
+- **Fuera de rango:** son de **Advertencia**; pasan a **Crítica** si el valor se aleja más de 5 °C o 15 puntos de humedad
+  del límite. La luz solo se evalúa de 06:00 a 18:00.
+- **Zona desconectada** (60 s sin lecturas): **Crítica**. Se cierra sola cuando la zona vuelve.
+- **Comando no confirmado:** **Advertencia**.
+- Hay **una sola alerta activa por zona y variable**. El encabezado muestra cuántas alertas activas hay.
+
+## Simulador (Zonas 2 y 3)
+
+Publica una lectura por dispositivo cada 5 s y responde a los comandos como un dispositivo real.
+Con la ventana del simulador activa, use estas teclas:
+
+| Tecla | Acción |
+|---|---|
+| `2` / `3` | Seleccionar `sim-zona2` / `sim-zona3` (las teclas siguientes afectan a la zona seleccionada) |
+| `C` | Calor extremo: +12 °C durante 2 minutos (genera alerta y, en Automático, enciende la ventilación) |
+| `S` | Sequía: el suelo baja 3 puntos por lectura hasta 15 % (en Automático, se activa el riego) |
+| `D` | Desconectar o reconectar (deja de publicar; a los 60 s la zona queda Desconectada) |
+| `F` | Fallo de confirmación: ignora los comandos (a los 10 s el comando aparece como fallido) |
+| `N` | Volver a normal |
+| `Q` | Salir |
+
+## Configuración
+
+Todo se configura en `src/Invernadero.Web/appsettings.json`, sin tocar el código:
+
+| Sección | Qué contiene |
+|---|---|
+| `ConnectionStrings:Invernadero` | Archivo de la base de datos (`invernadero.db`) |
+| `Mqtt` | Broker (`Host`, `Puerto`), `PrefijoTopics` y segundos entre reintentos de conexión |
+| `Reglas` | Histéresis, franja de luz, duración máxima del riego manual, segundos para desconexión y para comandos, umbrales de alerta crítica, ventana de riego programado |
+| `Invernadero` | Zona horaria y minutos de sesión |
+
+El simulador tiene su propio `src/Invernadero.Simulador/appsettings.json` (broker, prefijo, intervalo y dispositivos).
+El ESP32 tiene sus constantes al inicio de `firmware/esp32-zona1/sketch.ino`.
+**El broker y el prefijo deben ser iguales en los tres.**
+
+## Solución de problemas
+
+| Problema | Solución |
+|---|---|
+| `dotnet` no se reconoce, o `dotnet --version` no muestra `10.0.x` | Instale el .NET SDK 10 y abra una terminal nueva. |
+| `dotnet build` falla con "el proceso no puede obtener acceso al archivo" o "being used by another process" | La web o el simulador siguen abiertos. Deténgalos con `Ctrl+C` o con `Get-Process Invernadero.Web, Invernadero.Simulador \| Stop-Process` y compile de nuevo. |
+| "address already in use" en el puerto 5209 | Ya hay otra copia de la web abierta: ciérrela, o use otro puerto con `dotnet run --project src/Invernadero.Web --urls http://localhost:5300`. |
+| Las zonas siguen en "Sin datos" | Revise que el simulador diga `Conectado a broker.hivemq.com`, y que el broker y el prefijo sean iguales en la web y en el simulador. |
+| El broker público no responde | Cambie `Mqtt:Host` a otro broker público, por ejemplo `test.mosquitto.org`, en los `appsettings.json` de la web y del simulador y en `MQTT_HOST` del sketch. |
+| Mis zonas reciben datos "extraños" | El broker es público. Cambie `PrefijoTopics` por uno propio (por ejemplo, agregue sus iniciales) en los tres lugares. |
+| Wokwi no conecta al WiFi o al broker | Revise que el sketch use la red `Wokwi-GUEST`. Detenga la simulación y vuelva a iniciarla. |
+| **Sin Wokwi**: quiero ver la Zona 1 con datos | Agregue `{ "DispositivoId": "esp32-zona1", "TempBase": 24, "HumAireBase": 65, "HumSueloInicial": 58, "LuzPico": 1200 }` a la lista `Dispositivos` del `appsettings.json` del simulador. La tecla `1` la selecciona. |
+| Quiero empezar con la base de datos limpia | Detenga la web y borre `src/Invernadero.Web/invernadero.db`, `invernadero.db-shm` e `invernadero.db-wal`. Al arrancar se crean de nuevo con los datos iniciales (3 zonas, 3 perfiles y 2 usuarios). |
+| El CSV se abre en Excel con todo en una sola columna | El archivo usa coma como separador y punto decimal, y Excel en español espera punto y coma. En Excel use **Datos → Desde el texto/CSV**, elija el archivo, seleccione **Delimitador: Coma** y **Cargar**. En **Archivo → Opciones → Avanzadas** puede indicar el punto como separador decimal. |
+| Quiero usar HTTPS en desarrollo | Ejecute una vez `dotnet dev-certs https --trust` y luego `dotnet run --project src/Invernadero.Web --launch-profile https` (https://localhost:7023). |
+
+## Pruebas
+
+```powershell
+dotnet test                                             # todas las pruebas (~290)
+dotnet test --filter "Categoria!=Rendimiento"           # sin las pruebas de rendimiento (~155 000 lecturas)
+dotnet test --filter "FullyQualifiedName~AlertasWeb"    # solo una clase de pruebas
+```
+
+- **Pruebas unitarias:** clases puras como `MotorReglas`, `EvaluadorAlertas`, `ValidadorLecturas` y `CalculadoraRiego`.
+- **Pruebas de servicios:** usan SQLite en memoria y un reloj simulado.
+- **Pruebas de integración:** levantan la web completa (`WebApplicationFactory`).
+- **Trazabilidad:** `docs/TRAZABILIDAD.md` indica qué prueba o evidencia cubre cada HU, RF y RNF.
+
+## Herramienta opcional: MQTT Explorer
+
+[MQTT Explorer](https://mqtt-explorer.com) (gratuito) muestra los mensajes y permite publicar a mano, por ejemplo un JSON
+inválido para comprobar que la web lo descarta. Conéctese a `broker.hivemq.com`, puerto `1883`, y revise el tema
+`fidelitas-sc935-invernadero/#`.
+
+## Estructura del repositorio
 
 ```
-src/Invernadero.Web/          App principal (Razor Pages, SignalR, servicios de fondo, EF Core + SQLite)
-src/Invernadero.Compartido/   DTOs de mensajes MQTT y topics (compartidos por Web y Simulador)
-src/Invernadero.Simulador/    Consola que simula las zonas 2 y 3
+src/Invernadero.Web/          App principal: Razor Pages, SignalR, servicios en segundo plano, EF Core + SQLite
+  Pages/                      Pantallas (.cshtml + PageModel)
+  Servicios/                  Lógica de negocio (reglas, alertas, comandos, reportes) y servicios de fondo
+  Datos/ Dominio/ Mqtt/       Base de datos, entidades y conexión MQTT
+  wwwroot/js/                 Tiempo real (SignalR) y gráficas (Chart.js)
+src/Invernadero.Compartido/   Mensajes MQTT y topics, compartidos por la web y el simulador
+src/Invernadero.Simulador/    Consola que simula las Zonas 2 y 3
 tests/Invernadero.Tests/      Pruebas xUnit
-firmware/esp32-zona1/         Sketch del ESP32 para Wokwi (Fase 1)
-docs/                         Requerimientos, especificación técnica y plan de fases
+firmware/esp32-zona1/         Sketch del ESP32 para Wokwi
+docs/                         Requerimientos, especificación, plan de fases, trazabilidad, guion de demo y capturas
 ```
 
-## Broker MQTT
+## Documentación
 
-Por defecto se usa `broker.hivemq.com:1883` con el prefijo `fidelitas-sc935-invernadero`.
-Si el broker no responde, se puede cambiar `Mqtt:Host` en `src/Invernadero.Web/appsettings.json`
-(y en el simulador y el firmware) por otro broker público, por ejemplo `test.mosquitto.org`.
+| Documento | Contenido |
+|---|---|
+| `docs/REQUERIMIENTOS.md` | RF, RNF, reglas de negocio e historias de usuario (IDs oficiales) |
+| `docs/ESPECIFICACION_TECNICA.md` | Arquitectura, MQTT, modelo de datos, servicios y pantallas |
+| `docs/PLAN_DE_FASES.md` | Fases de implementación |
+| `docs/TRAZABILIDAD.md` | Cada requerimiento con su prueba o evidencia, y las mediciones de rendimiento |
+| `docs/GUION_DEMO.md` | Guion de la demostración de 5 minutos |
+| `docs/capturas/` | Capturas de cada pantalla |
 
-## Librerías de terceros incluidas
+## Librerías de terceros
 
-En `src/Invernadero.Web/wwwroot/lib/` (copiadas localmente, sin CDN): Bootstrap 5, jQuery y jQuery Validation
-(plantilla de ASP.NET Core), Bootstrap Icons 1.13.1, Chart.js 4.5.1 y el cliente `@microsoft/signalr` 10.0.11.
+- **Servidor (NuGet):** MQTTnet 5, Entity Framework Core 10 con SQLite.
+- **Pruebas:** xUnit, `Microsoft.AspNetCore.Mvc.Testing` y `Microsoft.Extensions.TimeProvider.Testing`.
+- **Navegador:** copias locales en `src/Invernadero.Web/wwwroot/lib/`, sin CDN:
+  - Bootstrap 5, jQuery y jQuery Validation (de la plantilla);
+  - Bootstrap Icons 1.13.1;
+  - Chart.js 4.5.1;
+  - `@microsoft/signalr` 10.0.11.
+- **Firmware:** PubSubClient, ArduinoJson y DHT sensor library for ESPx.
