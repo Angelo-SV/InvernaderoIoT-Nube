@@ -204,6 +204,7 @@ docs/                         Requerimientos, especificación, plan de fases, tr
 | `docs/capturas/` | Capturas de cada pantalla |
 | `docs/Manual_de_usuario.docx` | Manual de usuario en Word, con capturas, para quien usa el sistema por primera vez |
 | `docs/Guia_del_codigo.docx` | Guía en Word que explica qué hace cada parte del código (web, simulador y firmware) |
+| `docs/Guia_Wokwi_ESP32.docx` | Guía en Word de la Zona 1: qué es el ESP32 y Wokwi, el circuito, los sensores, el código del firmware y la automatización |
 
 ## Librerías de terceros
 

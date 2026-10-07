@@ -161,7 +161,7 @@ Prefijo de topics por defecto: `fidelitas-sc935-invernadero` (configurable; debe
     - una página 404 en español (`UseStatusCodePagesWithReExecute` → `/Error?codigo=404`);
     - `RendimientoTests` (categoría `Rendimiento`, ≈155 000 lecturas);
     - `GuardiaSqlTests` (RNF-13).
-  - Documentación: `docs/TRAZABILIDAD.md` (HU/RF/RNF → pruebas y mediciones), `docs/GUION_DEMO.md`, `docs/capturas/`, `docs/Manual_de_usuario.docx` y `docs/Guia_del_codigo.docx`.
+  - Documentación: `docs/TRAZABILIDAD.md` (HU/RF/RNF → pruebas y mediciones), `docs/GUION_DEMO.md`, `docs/capturas/`, `docs/Manual_de_usuario.docx`, `docs/Guia_del_codigo.docx` y `docs/Guia_Wokwi_ESP32.docx`.
   - Los Word se generaron con python-docx desde un script fuera del repo; para cambiarlos, edítelos en Word.
 - **Validación en Chrome:** con la extensión de Claude en Chrome se pueden validar las pantallas. Los clics por coordenadas fallan a menudo en páginas largas; es más confiable `find` + clic por referencia en formularios cortos, o `form.requestSubmit(boton)` desde JavaScript. Nunca descargar archivos al disco del usuario: el CSV se valida con `fetch` dentro de la página.
 - Versiones fijadas: MQTTnet 5.2.0.1603, EF Core 10.0.12, Mvc.Testing 10.0.12, TimeProvider.Testing 10.10.0, xUnit 2.9.3.
