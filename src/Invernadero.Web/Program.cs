@@ -6,6 +6,7 @@ using Invernadero.Web.Mqtt;
 using Invernadero.Web.Servicios;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
@@ -116,10 +117,25 @@ builder.Services.AddRazorPages(opciones =>
 builder.Services.Configure<WebEncoderOptions>(opciones =>
     opciones.TextEncoderSettings = new TextEncoderSettings(UnicodeRanges.BasicLatin, UnicodeRanges.Latin1Supplement));
 
+// Proxy de Azure (CLAUDE.md §11): Azure recibe el HTTPS y le pasa la solicitud a la app por HTTP,
+// avisando en los encabezados X-Forwarded-Proto / X-Forwarded-For cómo llegó realmente.
+// Sin leerlos, la app creería que todo es HTTP y UseHttpsRedirection redirigiría en ciclo.
+// Se limpian las listas de proxies conocidos porque en App Service la app solo es alcanzable
+// a través del proxy de Azure, cuya dirección no es fija.
+builder.Services.Configure<ForwardedHeadersOptions>(opciones =>
+{
+    opciones.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    opciones.KnownIPNetworks.Clear();
+    opciones.KnownProxies.Clear();
+});
+
 var app = builder.Build();
 
-// Aplica migraciones, activa WAL y carga los datos iniciales antes de atender solicitudes.
+// Aplica migraciones, fija el modo de SQLite y carga los datos iniciales antes de atender solicitudes.
 await InicializadorBaseDatos.InicializarAsync(app.Services);
+
+// Debe ir primero: el resto del pipeline (HTTPS, cookies, enlaces) usa el esquema ya corregido.
+app.UseForwardedHeaders();
 
 if (!app.Environment.IsDevelopment())
 {
