@@ -2,6 +2,10 @@
 
 Contexto permanente del proyecto para Claude Code. Léelo completo al iniciar cada sesión.
 
+> **Esta carpeta es `InvernaderoIoT-Nube`, la copia que se despliega en Azure.** Lee primero la sección
+> **11. Versión publicada**: lo que dice ahí manda sobre el resto de este archivo. El proyecto original del
+> curso (`InvernaderoIoT`, carpeta hermana) **no se modifica** desde aquí.
+
 ## 1. Qué es este proyecto
 
 Proyecto final universitario (Universidad Fidélitas, curso SC-935 Ingeniería del Software, tema "Desarrollo de Aplicaciones con IoT").
@@ -165,3 +169,30 @@ Prefijo de topics por defecto: `fidelitas-sc935-invernadero` (configurable; debe
   - Los Word se generaron con python-docx desde un script fuera del repo; para cambiarlos, edítelos en Word.
 - **Validación en Chrome:** con la extensión de Claude en Chrome se pueden validar las pantallas. Los clics por coordenadas fallan a menudo en páginas largas; es más confiable `find` + clic por referencia en formularios cortos, o `form.requestSubmit(boton)` desde JavaScript. Nunca descargar archivos al disco del usuario: el CSV se valida con `fetch` dentro de la página.
 - Versiones fijadas: MQTTnet 5.2.0.1603, EF Core 10.0.12, Mvc.Testing 10.0.12, TimeProvider.Testing 10.10.0, xUnit 2.9.3.
+
+## 11. Versión publicada
+
+Esta copia (`InvernaderoIoT-Nube`, repo `Angelo-SV/InvernaderoIoT-Nube`) es la versión de portafolio que
+**sí se despliega en Azure App Service (Linux)**. Solo aquí se levanta la restricción de §1 "todo corre
+localmente"; el resto de las reglas (stack, convenciones, seguridad, forma de trabajo de §8) siguen igual.
+
+- **No tocar el original**: la carpeta hermana `InvernaderoIoT` (repo `Angelo-SV/InvernaderoIoT`) queda tal
+  como se entregó en el curso. Todo el trabajo de despliegue va aquí.
+- **Ambientes**: `Development` = como en el curso (usuarios semilla de §9). `Production` = Azure (y la prueba
+  local en modo Production).
+- **Base de datos**: la ruta sale de `ConnectionStrings__Invernadero`. En Azure:
+  `Data Source=/home/data/invernadero.db` (carpeta persistente; se crea si no existe).
+  `/home` es un disco de red, por eso en Azure el modo WAL se apaga con `Invernadero__UsarWal=false`.
+  La app corre con **una sola instancia** (la caché de zonas y los servicios de fondo viven en memoria).
+- **Proxy HTTPS**: Azure termina el HTTPS en su proxy; la app lee `X-Forwarded-For/Proto` (`UseForwardedHeaders`)
+  antes de `UseHttpsRedirection`.
+- **Usuarios en Production**: no se crean los usuarios de §9. Se crean:
+  - el **Administrador** `admin@invernadero.local`, con la contraseña de la variable de entorno
+    `Invernadero__ContrasenaAdminInicial` (obligatoria la primera vez; nunca va en el repo);
+  - un **usuario demo** con rol **Operador** (`Invernadero:UsuarioDemo` en `appsettings.Production.json`),
+    el único que aparece en el README.
+- **MQTT**: esta copia usa su propio prefijo, `fidelitas-sc935-invernadero-nube`, en la web, el simulador y el
+  firmware. Así la web local del curso (prefijo original) y la de la nube nunca mandan comandos a los mismos
+  dispositivos. Regla: no correr la web de esta copia en local al mismo tiempo que la de Azure.
+- **Secretos**: nada de contraseñas reales, cadenas de Azure ni perfiles de publicación en el repo; van como
+  variables de entorno (Configuración de la App Service).
