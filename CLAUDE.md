@@ -196,3 +196,15 @@ localmente"; el resto de las reglas (stack, convenciones, seguridad, forma de tr
   dispositivos. Regla: no correr la web de esta copia en local al mismo tiempo que la de Azure.
 - **Secretos**: nada de contraseñas reales, cadenas de Azure ni perfiles de publicación en el repo; van como
   variables de entorno (Configuración de la App Service).
+
+### Estado de la publicación
+
+- [x] Etapa 1 — Repos en GitHub (original tal cual + esta copia con licencia MIT).
+- [x] Etapa 2 — Ajustes de producción: BD configurable con WAL opcional, forwarded headers, prueba de
+  zona horaria IANA, usuarios de Production (admin por variable de entorno + demo), prefijo MQTT `-nube`.
+  *(Verificada en local con `ASPNETCORE_ENVIRONMENT=Production` sobre la app publicada: login demo y admin,
+  panel en vivo con el simulador, comando manual confirmado y alerta de temperatura.)*
+- [ ] Etapa 3 — Azure App Service (Linux, B1) y README con la URL y el usuario demo.
+- [ ] Etapa 4 — Modo demo (simulación dentro del servidor) y plan para F1 — solo propuesta.
+- Nota: `RendimientoTests.HistorialDeReportes_1Dia_Y_7Dias_EsRapido_RNF08` falla de vez en cuando al correr
+  toda la suite en paralelo (límite de 2 s); también pasa en el original. Sola, siempre pasa.
