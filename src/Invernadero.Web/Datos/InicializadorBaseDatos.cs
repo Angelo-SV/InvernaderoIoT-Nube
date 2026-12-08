@@ -37,12 +37,58 @@ public static class InicializadorBaseDatos
             await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=DELETE;", ct);
         }
 
-        // 3. Datos de ejemplo si la BD está vacía.
-        await DatosIniciales.SembrarAsync(db, reloj, ct);
+        // 3. Datos de ejemplo si la BD está vacía. Los usuarios dependen del ambiente (CLAUDE.md §11).
+        if (!await DatosIniciales.YaInicializadaAsync(db, ct))
+        {
+            var ambiente = scope.ServiceProvider.GetRequiredService<IHostEnvironment>();
+            var usuarios = UsuariosIniciales(ambiente.IsDevelopment(), opciones);
+            await DatosIniciales.SembrarAsync(db, reloj, usuarios, ct);
+        }
 
         // 4. Carga en memoria el estado de las zonas activas.
         var cache = scope.ServiceProvider.GetRequiredService<EstadoZonasCache>();
         await cache.InicializarAsync(db, ct);
+    }
+
+    /// <summary>
+    /// Usuarios que se crean con una BD nueva (CLAUDE.md §11).
+    /// En Development: los de CLAUDE.md §9. Fuera de Development no se usan contraseñas conocidas:
+    /// el Administrador toma la suya de Invernadero:ContrasenaAdminInicial (obligatoria) y,
+    /// si está configurado, se agrega el usuario demo con rol Operador.
+    /// </summary>
+    public static IReadOnlyList<DatosIniciales.UsuarioInicial> UsuariosIniciales(bool esDesarrollo, OpcionesInvernadero opciones)
+    {
+        if (esDesarrollo)
+        {
+            return DatosIniciales.UsuariosDesarrollo;
+        }
+
+        var contrasenaAdmin = opciones.ContrasenaAdminInicial;
+        if (string.IsNullOrWhiteSpace(contrasenaAdmin) || contrasenaAdmin.Length < ServicioUsuarios.LongitudMinimaContrasena)
+        {
+            throw new InvalidOperationException(
+                "Falta la contraseña inicial del Administrador. Defina la variable de entorno " +
+                $"Invernadero__ContrasenaAdminInicial (al menos {ServicioUsuarios.LongitudMinimaContrasena} caracteres) " +
+                "antes del primer arranque en Production.");
+        }
+
+        var usuarios = new List<DatosIniciales.UsuarioInicial>
+        {
+            new("Administrador", "admin@invernadero.local", contrasenaAdmin, Dominio.Rol.Administrador)
+        };
+
+        var demo = opciones.UsuarioDemo;
+        if (demo is not null && !string.IsNullOrWhiteSpace(demo.Correo))
+        {
+            if (demo.Contrasena.Length < ServicioUsuarios.LongitudMinimaContrasena)
+            {
+                throw new InvalidOperationException(
+                    $"La contraseña del usuario demo debe tener al menos {ServicioUsuarios.LongitudMinimaContrasena} caracteres.");
+            }
+            usuarios.Add(new(demo.Nombre, demo.Correo, demo.Contrasena, Dominio.Rol.Operador));
+        }
+
+        return usuarios;
     }
 
     /// <summary>

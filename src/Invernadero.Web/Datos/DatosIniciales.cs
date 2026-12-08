@@ -6,14 +6,35 @@ namespace Invernadero.Web.Datos;
 
 /// <summary>
 /// Datos de ejemplo que se cargan cuando la base de datos está vacía
-/// (ESPECIFICACION_TECNICA.md §4.3, HU-05.3): 3 perfiles, 3 zonas con sus actuadores y 2 usuarios.
+/// (ESPECIFICACION_TECNICA.md §4.3, HU-05.3): 3 perfiles, 3 zonas con sus actuadores y los usuarios iniciales.
+/// En Development son los usuarios de CLAUDE.md §9; en Production los decide
+/// <see cref="InicializadorBaseDatos"/> (admin con contraseña de variable de entorno + usuario demo, §11).
 /// </summary>
 public static class DatosIniciales
 {
-    public static async Task SembrarAsync(InvernaderoDbContext db, TimeProvider reloj, CancellationToken ct = default)
+    /// <summary>Un usuario que se crea junto con los datos iniciales.</summary>
+    public record UsuarioInicial(string Nombre, string Correo, string Contrasena, Rol Rol);
+
+    /// <summary>Usuarios de desarrollo (CLAUDE.md §9). Nunca se crean en Production.</summary>
+    public static readonly IReadOnlyList<UsuarioInicial> UsuariosDesarrollo =
+    [
+        new("Administrador", "admin@invernadero.local", "Admin123!", Rol.Administrador),
+        new("Operador", "operador@invernadero.local", "Operador123!", Rol.Operador)
+    ];
+
+    /// <summary>Si ya hay perfiles, la BD ya fue inicializada y no se siembra de nuevo.</summary>
+    public static Task<bool> YaInicializadaAsync(InvernaderoDbContext db, CancellationToken ct = default) =>
+        db.PerfilesCultivo.AnyAsync(ct);
+
+    /// <summary>Siembra con los usuarios de desarrollo.</summary>
+    public static Task SembrarAsync(InvernaderoDbContext db, TimeProvider reloj, CancellationToken ct = default) =>
+        SembrarAsync(db, reloj, UsuariosDesarrollo, ct);
+
+    public static async Task SembrarAsync(
+        InvernaderoDbContext db, TimeProvider reloj, IReadOnlyList<UsuarioInicial> usuarios, CancellationToken ct = default)
     {
-        // Si ya hay perfiles, la BD ya fue inicializada: no se duplica nada.
-        if (await db.PerfilesCultivo.AnyAsync(ct))
+        // Si la BD ya fue inicializada no se duplica nada.
+        if (await YaInicializadaAsync(db, ct))
         {
             return;
         }
@@ -31,11 +52,9 @@ public static class DatosIniciales
             CrearZona("Zona 2 · Lechuga", "sim-zona2", lechuga, ahoraUtc),
             CrearZona("Zona 3 · Fresa", "sim-zona3", fresa, ahoraUtc));
 
-        // Usuarios de desarrollo (CLAUDE.md §9). La contraseña se guarda con hash (RNF-09).
+        // Usuarios iniciales. La contraseña se guarda con hash (RNF-09).
         var hasher = new PasswordHasher<Usuario>();
-        db.Usuarios.AddRange(
-            CrearUsuario("Administrador", "admin@invernadero.local", "Admin123!", Rol.Administrador, hasher, ahoraUtc),
-            CrearUsuario("Operador", "operador@invernadero.local", "Operador123!", Rol.Operador, hasher, ahoraUtc));
+        db.Usuarios.AddRange(usuarios.Select(u => CrearUsuario(u.Nombre, u.Correo, u.Contrasena, u.Rol, hasher, ahoraUtc)));
 
         await db.SaveChangesAsync(ct);
     }

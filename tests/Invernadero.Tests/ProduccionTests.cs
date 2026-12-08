@@ -1,6 +1,11 @@
 using System.Net;
+using Invernadero.Web.Configuracion;
+using Invernadero.Web.Datos;
+using Invernadero.Web.Dominio;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Invernadero.Tests;
 
@@ -53,5 +58,58 @@ public class ProduccionTests : IDisposable
         var respuesta = await CrearCliente().SendAsync(solicitud);
 
         Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+    }
+
+    /// <summary>Cliente que ya entra por HTTPS (como el navegador en Azure) y guarda cookies.</summary>
+    private HttpClient CrearClienteHttps() => _fabrica.CreateClient(new WebApplicationFactoryClientOptions
+    {
+        AllowAutoRedirect = false,
+        BaseAddress = new Uri("https://localhost")
+    });
+
+    [Fact]
+    public async Task SoloExistenElAdminYElUsuarioDemo()
+    {
+        using var scope = _fabrica.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<InvernaderoDbContext>();
+
+        var usuarios = await db.Usuarios.OrderBy(u => u.Id).Select(u => new { u.Correo, u.Rol }).ToListAsync();
+
+        Assert.Equal(2, usuarios.Count);
+        Assert.Equal(("admin@invernadero.local", Rol.Administrador), (usuarios[0].Correo, usuarios[0].Rol));
+        Assert.Equal(("demo@invernadero.local", Rol.Operador), (usuarios[1].Correo, usuarios[1].Rol));
+    }
+
+    [Theory]
+    [InlineData("admin@invernadero.local", ContrasenaAdminPrueba, true)]
+    [InlineData("demo@invernadero.local", "DemoInvernadero2026", true)]
+    [InlineData("admin@invernadero.local", "Admin123!", false)]          // contraseña conocida de desarrollo
+    [InlineData("operador@invernadero.local", "Operador123!", false)]    // usuario de desarrollo: no existe
+    public async Task InicioDeSesionEnProduction(string correo, string contrasena, bool debeEntrar)
+    {
+        var respuesta = await AyudaSesion.IniciarSesionAsync(CrearClienteHttps(), correo, contrasena);
+
+        Assert.Equal(debeEntrar ? HttpStatusCode.Redirect : HttpStatusCode.OK, respuesta.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("corta")]
+    public void SinContrasenaDeAdminValida_NoArranca(string? contrasena)
+    {
+        var opciones = new OpcionesInvernadero { ContrasenaAdminInicial = contrasena };
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            InicializadorBaseDatos.UsuariosIniciales(esDesarrollo: false, opciones));
+        Assert.Contains("Invernadero__ContrasenaAdminInicial", error.Message);
+    }
+
+    [Fact]
+    public void EnDevelopmentSeUsanLosUsuariosDeSiempre()
+    {
+        var usuarios = InicializadorBaseDatos.UsuariosIniciales(esDesarrollo: true, new OpcionesInvernadero());
+
+        Assert.Equal(["admin@invernadero.local", "operador@invernadero.local"], usuarios.Select(u => u.Correo));
     }
 }

@@ -21,4 +21,22 @@ public class OpcionesInvernadero
     /// WAL no funciona bien); ahí se usa el modo normal de SQLite (DELETE).
     /// </summary>
     public bool UsarWal { get; set; } = true;
+
+    /// <summary>
+    /// Solo Production (CLAUDE.md §11): contraseña inicial del Administrador. Viene de la variable de
+    /// entorno Invernadero__ContrasenaAdminInicial y nunca se escribe en el repo. Se usa solo la primera
+    /// vez (BD vacía); después se cambia desde la aplicación.
+    /// </summary>
+    public string? ContrasenaAdminInicial { get; set; }
+
+    /// <summary>Solo Production: usuario demo con rol Operador, publicado en el README.</summary>
+    public OpcionesUsuarioDemo? UsuarioDemo { get; set; }
+}
+
+/// <summary>Datos del usuario demo (sección Invernadero:UsuarioDemo de appsettings.Production.json).</summary>
+public class OpcionesUsuarioDemo
+{
+    public string Nombre { get; set; } = "Usuario demo";
+    public string Correo { get; set; } = "";
+    public string Contrasena { get; set; } = "";
 }
