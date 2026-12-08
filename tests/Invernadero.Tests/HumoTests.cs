@@ -67,6 +67,6 @@ public class HumoTests(FabricaWebPruebas fabrica) : IClassFixture<FabricaWebPrue
         Assert.Equal(new TimeOnly(6, 0), reglas.HoraInicioLuz);
         Assert.Equal(new TimeOnly(18, 0), reglas.HoraFinLuz);
         Assert.Equal(10, reglas.DuracionMaximaRiegoManualMin);
-        Assert.Equal("fidelitas-sc935-invernadero", mqtt.PrefijoTopics);
+        Assert.Equal("fidelitas-sc935-invernadero-nube", mqtt.PrefijoTopics);
     }
 }

@@ -12,7 +12,7 @@ public class OpcionesMqtt
     public int Puerto { get; set; } = 1883;
 
     /// <summary>Prefijo de todos los topics. Debe ser único porque el broker es público.</summary>
-    public string PrefijoTopics { get; set; } = "fidelitas-sc935-invernadero";
+    public string PrefijoTopics { get; set; } = "fidelitas-sc935-invernadero-nube";
 
     /// <summary>Base del ClientId; se le agregan 8 caracteres aleatorios al conectar.</summary>
     public string ClientIdBase { get; set; } = "invernadero-web";

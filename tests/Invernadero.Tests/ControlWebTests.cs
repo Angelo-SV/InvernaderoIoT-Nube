@@ -94,7 +94,7 @@ public class ControlWebTests(FabricaWebPruebas fabrica) : IClassFixture<FabricaW
     {
         // Una lectura deja la Zona 2 En línea (la web de prueba no está conectada al broker).
         var procesador = fabrica.Services.GetRequiredService<ProcesadorMensajesService>();
-        await procesador.ProcesarAsync(new MensajeEntrante("fidelitas-sc935-invernadero/sim-zona2/lecturas",
+        await procesador.ProcesarAsync(new MensajeEntrante("fidelitas-sc935-invernadero-nube/sim-zona2/lecturas",
             """{"dispositivoId":"sim-zona2","temperatura":20,"humedadAire":70,"humedadSuelo":60,"luz":800}""", DateTime.UtcNow));
         var cliente = await AyudaSesion.ClienteConSesionAsync(fabrica, AyudaSesion.CorreoOperador, AyudaSesion.ContrasenaOperador);
         var zona = await IdZonaAsync("sim-zona2");

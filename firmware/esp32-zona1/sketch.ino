@@ -19,7 +19,7 @@ const int   WIFI_CANAL     = 6;               // acelera la conexión en Wokwi
 
 const char* MQTT_HOST      = "broker.hivemq.com";
 const int   MQTT_PORT      = 1883;
-const char* PREFIJO        = "fidelitas-sc935-invernadero";
+const char* PREFIJO        = "fidelitas-sc935-invernadero-nube";
 const char* DISPOSITIVO_ID = "esp32-zona1";
 
 const unsigned long INTERVALO_MS        = 5000;   // lecturas cada 5 s (RF-46)

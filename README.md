@@ -16,7 +16,7 @@ simulados: la **Zona 1** es un ESP32 en [Wokwi](https://wokwi.com) y las **Zonas
  Simulador (Zonas 2 y 3) ─┘   <── comandos ───────  └─> App web (ASP.NET Core) ─ SignalR ─> navegador
 ```
 
-1. Los dispositivos publican una **lectura cada 5 s** en `fidelitas-sc935-invernadero/{dispositivo}/lecturas`.
+1. Los dispositivos publican una **lectura cada 5 s** en `fidelitas-sc935-invernadero-nube/{dispositivo}/lecturas`.
 2. La web la **valida y guarda**, evalúa **alertas** y, si la zona está en **Automático**, las **reglas** (riego,
    ventilación, luz).
 3. Si una regla o un usuario decide cambiar un actuador, la web publica un **comando**. El dispositivo lo aplica y responde
@@ -175,7 +175,7 @@ dotnet test --filter "FullyQualifiedName~AlertasWeb"    # solo una clase de prue
 
 [MQTT Explorer](https://mqtt-explorer.com) (gratuito) muestra los mensajes y permite publicar a mano, por ejemplo un JSON
 inválido para comprobar que la web lo descarta. Conéctese a `broker.hivemq.com`, puerto `1883`, y revise el tema
-`fidelitas-sc935-invernadero/#`.
+`fidelitas-sc935-invernadero-nube/#`.
 
 ## Estructura del repositorio
 

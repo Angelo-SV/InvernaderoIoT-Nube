@@ -48,7 +48,7 @@ Se usan pines del ADC1 (32–39) porque el ADC2 no funciona mientras el WiFi est
 ## Configuración
 
 Las constantes están al inicio de `sketch.ino` y deben coincidir con `appsettings.json` de la web:
-`MQTT_HOST`, `MQTT_PORT`, `PREFIJO` (`fidelitas-sc935-invernadero`) y `DISPOSITIVO_ID` (`esp32-zona1`).
+`MQTT_HOST`, `MQTT_PORT`, `PREFIJO` (`fidelitas-sc935-invernadero-nube`) y `DISPOSITIVO_ID` (`esp32-zona1`).
 
 ## Notas
 
