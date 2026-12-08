@@ -17,6 +17,9 @@ public class HoraCostaRica
         _zona = BuscarZona(opciones.Value.ZonaHoraria, opciones.Value.ZonaHorariaWindows);
     }
 
+    /// <summary>Nombre de la zona encontrada; se escribe en el log al arrancar (en Azure Linux: "America/Costa_Rica").</summary>
+    public string IdZona => _zona.Id;
+
     public DateTime DesdeUtc(DateTime fechaUtc) =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(fechaUtc, DateTimeKind.Utc), _zona);
 

@@ -134,6 +134,9 @@ var app = builder.Build();
 // Aplica migraciones, fija el modo de SQLite y carga los datos iniciales antes de atender solicitudes.
 await InicializadorBaseDatos.InicializarAsync(app.Services);
 
+// Deja constancia de la zona horaria usada (RNF-19); en Azure Linux debe decir "America/Costa_Rica".
+app.Logger.LogInformation("Zona horaria para mostrar fechas: {Zona}", app.Services.GetRequiredService<HoraCostaRica>().IdZona);
+
 // Debe ir primero: el resto del pipeline (HTTPS, cookies, enlaces) usa el esquema ya corregido.
 app.UseForwardedHeaders();
 
