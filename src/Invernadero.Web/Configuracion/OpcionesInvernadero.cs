@@ -15,4 +15,10 @@ public class OpcionesInvernadero
 
     /// <summary>Minutos de inactividad tras los cuales la sesión expira (se renueva con cada uso).</summary>
     public int MinutosSesion { get; set; } = 30;
+
+    /// <summary>
+    /// Modo WAL de SQLite. Se apaga en Azure, donde la BD vive en /home (un disco de red en el que
+    /// WAL no funciona bien); ahí se usa el modo normal de SQLite (DELETE).
+    /// </summary>
+    public bool UsarWal { get; set; } = true;
 }

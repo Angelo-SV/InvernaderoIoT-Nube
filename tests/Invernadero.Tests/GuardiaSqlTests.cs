@@ -4,15 +4,20 @@ namespace Invernadero.Tests;
 
 /// <summary>
 /// RNF-13: las consultas usan solo LINQ / EF Core (parametrizadas). Esta prueba revisa el código
-/// fuente de la aplicación y falla si aparece SQL escrito a mano, salvo la única excepción permitida:
-/// la instrucción constante que activa el modo WAL de SQLite al arrancar.
+/// fuente de la aplicación y falla si aparece SQL escrito a mano, salvo las únicas excepciones permitidas:
+/// las dos instrucciones constantes que fijan el modo de diario de SQLite al arrancar (WAL en local,
+/// DELETE en Azure, ver CLAUDE.md §11).
 /// </summary>
 public class GuardiaSqlTests
 {
     private static readonly Regex SqlCrudo =
         new(@"\b(FromSql\w*|ExecuteSql\w*|SqlQuery\w*|SqliteCommand|CreateCommand)\b");
 
-    private const string ExcepcionPermitida = "ExecuteSqlRawAsync(\"PRAGMA journal_mode=WAL;\", ct)";
+    private static readonly string[] ExcepcionesPermitidas =
+    [
+        "ExecuteSqlRawAsync(\"PRAGMA journal_mode=WAL;\", ct)",
+        "ExecuteSqlRawAsync(\"PRAGMA journal_mode=DELETE;\", ct)"
+    ];
 
     /// <summary>Busca la carpeta src subiendo desde la carpeta de la prueba hasta encontrar la solución.</summary>
     private static string CarpetaSrc()
@@ -41,7 +46,7 @@ public class GuardiaSqlTests
             var lineas = File.ReadAllLines(archivo);
             for (var i = 0; i < lineas.Length; i++)
             {
-                if (SqlCrudo.IsMatch(lineas[i]) && !lineas[i].Contains(ExcepcionPermitida))
+                if (SqlCrudo.IsMatch(lineas[i]) && !ExcepcionesPermitidas.Any(lineas[i].Contains))
                 {
                     hallazgos.Add($"{Path.GetFileName(archivo)}:{i + 1}: {lineas[i].Trim()}");
                 }
