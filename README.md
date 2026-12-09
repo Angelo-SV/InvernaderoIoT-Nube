@@ -6,7 +6,26 @@ Sistema web que **monitorea y controla un invernadero de 3 zonas**. Cada zona ti
 humedad del aire, humedad del suelo y luz) y 3 actuadores (riego, ventilación e iluminación). Los dispositivos son
 simulados: la **Zona 1** es un ESP32 en [Wokwi](https://wokwi.com) y las **Zonas 2 y 3** las alimenta un simulador de consola.
 
-> Estado: **completo (Fases 0 a 7)**. Ver `docs/PLAN_DE_FASES.md` y `docs/TRAZABILIDAD.md`.
+> Estado: **completo (Fases 0 a 7)** y **publicado en Azure App Service**. Ver `docs/PLAN_DE_FASES.md`,
+> `docs/TRAZABILIDAD.md` y `docs/DESPLIEGUE_AZURE.md`.
+
+## Pruébalo en línea
+
+**https://invernadero-iot-angelo.azurewebsites.net**
+
+| Correo | Contraseña | Rol |
+|---|---|---|
+| `demo@invernadero.local` | `DemoInvernadero2026` | Operador |
+
+- Con el rol **Operador** puede ver el panel en tiempo real, el detalle de cada zona, las alertas y los reportes,
+  cambiar el modo de una zona y encender o apagar actuadores. La administración (usuarios, zonas y perfiles) es
+  solo del Administrador, que no es una cuenta pública.
+- Los datos vienen de dispositivos simulados (el simulador de consola y el ESP32 en Wokwi). Si al entrar las
+  zonas aparecen como "Desconectada" o "Sin datos", es porque los simuladores no están encendidos en ese momento;
+  el historial, las alertas y los reportes anteriores siguen disponibles.
+- Esta versión publicada usa su propio prefijo MQTT (`fidelitas-sc935-invernadero-nube`) y corre en un servidor
+  Linux de Azure (plan B1, región West US 3). Cómo se desplegó, paso a paso y con los problemas que hubo:
+  [`docs/DESPLIEGUE_AZURE.md`](docs/DESPLIEGUE_AZURE.md).
 
 ## Cómo funciona
 
@@ -41,10 +60,10 @@ No hace falta instalar SQL Server, Docker ni Node.js: la base de datos es un arc
 Abra una terminal (PowerShell) y ejecute:
 
 ```powershell
-git clone <url-del-repositorio> InvernaderoIoT
-cd InvernaderoIoT
+git clone https://github.com/Angelo-SV/InvernaderoIoT-Nube.git
+cd InvernaderoIoT-Nube
 dotnet build        # compila toda la solución; debe terminar con "0 Errores"
-dotnet test         # ejecuta ~290 pruebas automáticas; deben pasar todas
+dotnet test         # ejecuta ~300 pruebas automáticas; deben pasar todas
 ```
 
 **1. Levante la aplicación web** (deje esta terminal abierta):
@@ -60,6 +79,10 @@ Cuando vea `Now listening on: http://localhost:5209` y `Conectado al broker MQTT
 |---|---|---|
 | `admin@invernadero.local` | `Admin123!` | Administrador |
 | `operador@invernadero.local` | `Operador123!` | Operador |
+
+> Estos dos usuarios **solo existen en su PC** (ambiente *Development*, el que usa `dotnet run`). La versión
+> publicada corre en *Production*, donde no se crean: ahí el Administrador tiene una contraseña privada que se
+> configura en Azure, y la única cuenta pública es la del usuario demo de "Pruébalo en línea".
 
 Verá el **Panel** con las 3 zonas en "Sin datos": todavía ningún dispositivo está enviando lecturas.
 
@@ -136,7 +159,11 @@ Todo se configura en `src/Invernadero.Web/appsettings.json`, sin tocar el códig
 | `ConnectionStrings:Invernadero` | Archivo de la base de datos (`invernadero.db`) |
 | `Mqtt` | Broker (`Host`, `Puerto`), `PrefijoTopics` y segundos entre reintentos de conexión |
 | `Reglas` | Histéresis, franja de luz, duración máxima del riego manual, segundos para desconexión y para comandos, umbrales de alerta crítica, ventana de riego programado |
-| `Invernadero` | Zona horaria y minutos de sesión |
+| `Invernadero` | Zona horaria, minutos de sesión, modo WAL de SQLite y (solo en Production) el usuario demo |
+
+En **Production** (Azure) se suman `appsettings.Production.json` (WAL apagado y usuario demo) y variables de entorno
+que no van en el repositorio, como la contraseña inicial del Administrador (`Invernadero__ContrasenaAdminInicial`)
+y la ruta de la base de datos (`ConnectionStrings__Invernadero`). Ver `docs/DESPLIEGUE_AZURE.md`.
 
 El simulador tiene su propio `src/Invernadero.Simulador/appsettings.json` (broker, prefijo, intervalo y dispositivos).
 El ESP32 tiene sus constantes al inicio de `firmware/esp32-zona1/sketch.ino`.
@@ -161,7 +188,7 @@ El ESP32 tiene sus constantes al inicio de `firmware/esp32-zona1/sketch.ino`.
 ## Pruebas
 
 ```powershell
-dotnet test                                             # todas las pruebas (~290)
+dotnet test                                             # todas las pruebas (~300)
 dotnet test --filter "Categoria!=Rendimiento"           # sin las pruebas de rendimiento (~155 000 lecturas)
 dotnet test --filter "FullyQualifiedName~AlertasWeb"    # solo una clase de pruebas
 ```
@@ -200,6 +227,7 @@ docs/                         Requerimientos, especificación, plan de fases, tr
 | `docs/ESPECIFICACION_TECNICA.md` | Arquitectura, MQTT, modelo de datos, servicios y pantallas |
 | `docs/PLAN_DE_FASES.md` | Fases de implementación |
 | `docs/TRAZABILIDAD.md` | Cada requerimiento con su prueba o evidencia, y las mediciones de rendimiento |
+| `docs/DESPLIEGUE_AZURE.md` | Cómo se publicó en Azure App Service desde cero: comandos, región, cuota, MFA, costos y problemas resueltos |
 | `docs/GUION_DEMO.md` | Guion de la demostración de 5 minutos |
 | `docs/capturas/` | Capturas de cada pantalla |
 | `docs/Manual_de_usuario.docx` | Manual de usuario en Word, con capturas, para quien usa el sistema por primera vez |
