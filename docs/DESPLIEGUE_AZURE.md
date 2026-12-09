@@ -83,8 +83,8 @@ cd InvernaderoIoT-Nube
 ```
 
 > ⚠️ **Problema real:** la primera vez se publicó desde la carpeta del proyecto original del curso
-> (`InvernaderoIoT`), que no tiene los cambios de producción. La app no arrancaba y el despliegue se quedaba en
-> "Starting the site…" para siempre. **Revise que la ruta del prompt termine en `InvernaderoIoT-Nube`.**
+> (`InvernaderoIoT`), que no tiene los cambios de producción. La app se caía al arrancar (el registro de la
+> plataforma mostraba `Container exited with exit code 134 during startup`) y Azure la reintentaba sin fin. **Revise que la ruta del prompt termine en `InvernaderoIoT-Nube`.**
 
 **Compruebe que todo compila y pasa las pruebas:**
 
@@ -248,17 +248,22 @@ con `\` y Linux no las entiende.
 Remove-Item "$env:TEMP\invernadero.zip" -ErrorAction SilentlyContinue; tar -a -cf "$env:TEMP\invernadero.zip" -C "$env:TEMP\invernadero-publicado" .
 ```
 
-**4. Subir:**
+**4. Subir** (termina en unos segundos, cuando el paquete queda instalado):
 
 ```powershell
-az webapp deploy --resource-group $rg --name $app --src-path "$env:TEMP\invernadero.zip" --type zip
+az webapp deploy --resource-group $rg --name $app --src-path "$env:TEMP\invernadero.zip" --type zip --track-status false
 ```
 
-> ⚠️ **Problema real — "Starting the site…" sin fin:** aunque la app arranca en ~45 s, el comando puede quedarse
-> repitiendo `Status: Starting the site...` durante minutos. Azure revisa el sitio con una dirección interna y la
-> app responde a todo lo que no es el Login con una redirección, así que el comando no se entera de que arrancó.
-> **Si pasa más de 1 minuto: `Ctrl+C` (responda `S`) y revise el registro (§6).** Si dice `Application started`,
-> la publicación está bien.
+**5. Confirmar el arranque en el registro** (§6). La app tarda unos **40 s** en arrancar (aplica migraciones y se
+conecta al broker). Está lista cuando aparecen `Application started` y `Conectado al broker MQTT…` con la hora
+de esta publicación.
+
+> ⚠️ **Problema real — "Starting the site…" sin fin:** sin `--track-status false`, el comando se quedó minutos
+> repitiendo `Status: Starting the site...` aunque la app ya funcionaba. El registro de la plataforma (Kudu →
+> `LogFiles/…_docker.log`) mostró que Azure **sí** la dio por arrancada (`Site startup probe succeeded after
+> 39.5 seconds` → `Site started`): el que no se enteraba era el seguimiento del comando `az`. Por eso se desactiva
+> ese seguimiento y el arranque se confirma en el registro. Si alguna vez usa el comando sin la opción y se queda
+> esperando, `Ctrl+C` (responda `S`) no cancela la publicación.
 
 ---
 
@@ -279,6 +284,12 @@ Debe aparecer:
 - `Zona horaria para mostrar fechas: America/Costa_Rica`
 - `Application started` y `Hosting environment: Production`
 - `Conectado al broker MQTT ... Suscrito a fidelitas-sc935-invernadero-nube/+/lecturas ...`
+
+Si la app no aparece en ese registro, mire el **registro de la plataforma**, que dice si Azure pudo arrancar el
+contenedor: en el portal, su app → **Herramientas de desarrollo → Herramientas avanzadas → Ir** (Kudu) →
+**Debug console → Bash**, y ejecute `tail -n 40 /home/LogFiles/*_docker.log`. Lo normal es terminar en
+`Site startup probe succeeded …` y `Site started`; si dice `Container exited with exit code …`, la app se cae al
+arrancar.
 
 El aviso `Failed to determine the https port for redirect` es **normal** en Azure: el HTTPS lo maneja el proxy
 y la opción "solo HTTPS" del Paso 7.
@@ -348,8 +359,8 @@ start "https://$app.azurewebsites.net"
 | `RequestDisallowedByPolicy` o región no permitida | Use una región de la lista del Paso 2 |
 | `Operation cannot be completed without additional quota` | Cuota 0 en esa región: pruebe otra (Paso 5) o pida cuota |
 | `Website with given name ... already exists` | El nombre de la app ya existe en Azure: cambie `$app` |
-| "Starting the site…" sin fin al publicar | Ver §5: `Ctrl+C` y revisar el registro. Si el registro muestra errores, siga la fila correspondiente |
-| La app nunca arranca y el paquete no trae `appsettings.Production.json` | Se publicó el proyecto original del curso (no sabe crear `/home/data`): publique desde `InvernaderoIoT-Nube` (§5, paso 2) |
+| "Starting the site…" sin fin al publicar | Falta `--track-status false` (§5, paso 4). `Ctrl+C` y revise el registro |
+| El registro de la plataforma dice `Container exited with exit code 134 during startup` | La app se cae al arrancar. Revise `az webapp log tail`; si el paquete no trae `appsettings.Production.json`, se publicó el proyecto original del curso (no sabe crear `/home/data`): publique desde `InvernaderoIoT-Nube` (§5, paso 2) |
 | `Falta la contraseña inicial del Administrador` | Falta la variable del Paso 9; agréguela y reinicie |
 | El panel no se actualiza solo | WebSockets apagado (Paso 7) |
 | Zonas en "Sin datos" con el simulador corriendo | El simulador o Wokwi usan el prefijo del curso: corra el simulador desde `InvernaderoIoT-Nube` y use la copia de Wokwi con `-nube` |

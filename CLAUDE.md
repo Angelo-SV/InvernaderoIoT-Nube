@@ -214,8 +214,10 @@ localmente"; el resto de las reglas (stack, convenciones, seguridad, forma de tr
   - La suscripción Azure for Students solo permite centralus, northcentralus, canadacentral, westus y westus3, y
     tenía cuota B1 = 0 en northcentralus y centralus. La cuenta exige MFA para crear recursos.
   - Se publica con `dotnet publish` + zip con `tar` (no `Compress-Archive`) + `az webapp deploy`, **siempre desde
-    esta carpeta**. `az webapp deploy` se queda en "Starting the site…" aunque la app arranca (el chequeo interno de
-    Azure recibe la redirección al Login): se corta con Ctrl+C y se revisa `az webapp log tail`.
+    esta carpeta**, con `az webapp deploy ... --track-status false`. Sin esa opción el comando se queda en
+    "Starting the site…" aunque Azure ya dio el sitio por arrancado (registro de plataforma: `Site startup probe
+    succeeded after 39.5 seconds`); el arranque (~40 s) se confirma con `az webapp log tail`. No hace falta cambiar
+    código: la redirección al Login no afecta al chequeo de arranque de Azure.
   - Wokwi: el proyecto original queda con el prefijo del curso; la Zona 1 de la nube usa una copia ("Save a copy")
     con el prefijo `-nube`.
 - [ ] Etapa 4 — Modo demo (simulación dentro del servidor) y plan para F1 — solo propuesta.
