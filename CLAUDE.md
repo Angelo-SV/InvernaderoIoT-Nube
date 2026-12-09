@@ -204,7 +204,20 @@ localmente"; el resto de las reglas (stack, convenciones, seguridad, forma de tr
   zona horaria IANA, usuarios de Production (admin por variable de entorno + demo), prefijo MQTT `-nube`.
   *(Verificada en local con `ASPNETCORE_ENVIRONMENT=Production` sobre la app publicada: login demo y admin,
   panel en vivo con el simulador, comando manual confirmado y alerta de temperatura.)*
-- [ ] Etapa 3 — Azure App Service (Linux, B1) y README con la URL y el usuario demo.
+- [x] Etapa 3 — Publicada en **https://invernadero-iot-angelo.azurewebsites.net** (guía y bitácora de problemas:
+  `docs/DESPLIEGUE_AZURE.md`). README con "Pruébalo en línea" (solo el usuario demo; los usuarios de §9 quedan
+  documentados como "solo en su PC"). *(Verificada desde la URL pública: 3 zonas en vivo — simulador + copia de
+  Wokwi con prefijo `-nube` —, SignalR por WebSocket, comando manual, alertas, reglas, CSV, HTTPS/HSTS y accesos
+  sin sesión.)*
+  - Recursos: grupo `rg-invernadero` (northcentralus) y plan `plan-invernadero` B1 Linux en **westus3** con la app
+    `invernadero-iot-angelo` (1 instancia, Always On, WebSockets, solo HTTPS, arranque `dotnet Invernadero.Web.dll`).
+  - La suscripción Azure for Students solo permite centralus, northcentralus, canadacentral, westus y westus3, y
+    tenía cuota B1 = 0 en northcentralus y centralus. La cuenta exige MFA para crear recursos.
+  - Se publica con `dotnet publish` + zip con `tar` (no `Compress-Archive`) + `az webapp deploy`, **siempre desde
+    esta carpeta**. `az webapp deploy` se queda en "Starting the site…" aunque la app arranca (el chequeo interno de
+    Azure recibe la redirección al Login): se corta con Ctrl+C y se revisa `az webapp log tail`.
+  - Wokwi: el proyecto original queda con el prefijo del curso; la Zona 1 de la nube usa una copia ("Save a copy")
+    con el prefijo `-nube`.
 - [ ] Etapa 4 — Modo demo (simulación dentro del servidor) y plan para F1 — solo propuesta.
 - Nota: `RendimientoTests.HistorialDeReportes_1Dia_Y_7Dias_EsRapido_RNF08` falla de vez en cuando al correr
   toda la suite en paralelo (límite de 2 s); también pasa en el original. Sola, siempre pasa.

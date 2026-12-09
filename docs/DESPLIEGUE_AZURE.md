@@ -1,36 +1,106 @@
-# Despliegue en Azure App Service (Etapa 3)
+# Despliegue en Azure App Service
 
-Guía para publicar **esta copia** (`InvernaderoIoT-Nube`) en Azure App Service Linux, plan **B1**.
-Todos los comandos son de **PowerShell** y se ejecutan desde la carpeta de la copia:
+Cómo se publicó este proyecto (`InvernaderoIoT-Nube`) en **Azure App Service Linux, plan B1**, y cómo
+repetirlo **desde cero**. Incluye los problemas reales que aparecieron la primera vez (MFA, regiones
+permitidas, cuota, publicar la carpeta equivocada) y cómo se resolvieron.
 
-```powershell
-cd "C:\Users\assv9\Desktop\Portafolio de Proyectos\InvernaderoIoT-Nube"
-```
+Resultado: **https://invernadero-iot-angelo.azurewebsites.net** (plan B1 en **West US 3**).
 
-> 💳 = este paso **gasta crédito** de Azure for Students.
-> 🔑 = este paso necesita **tu** inicio de sesión o **tu** contraseña.
-
-## Resumen de lo que se va a crear
-
-| Recurso | Nombre sugerido | Para qué |
-|---|---|---|
-| Grupo de recursos | `rg-invernadero` | "Carpeta" que agrupa todo; borrarlo borra todo |
-| Plan de App Service | `plan-invernadero` (Linux, B1) | El servidor. **Es lo que cobra** (≈ US$13/mes) |
-| Aplicación web | `invernadero-iot-angelo` (debe ser único en todo Azure) | La app; queda en `https://<nombre>.azurewebsites.net` |
-
-**Costo aproximado:** el B1 Linux cuesta unos **US$13 al mes** (se cobra por hora, ≈ US$0.018/h). Con los
-US$100 de Azure for Students alcanza para unos 7 meses. Detener la app **no** detiene el cobro: lo que cobra
-es el plan (ver "Cómo dejar de gastar" al final).
+> 💳 = el paso **gasta crédito** de Azure.
+> 🔑 = el paso necesita **su** inicio de sesión o **su** contraseña.
+> Todos los comandos son de **PowerShell** (Windows 10/11). Ejecútelos **en orden y en la misma ventana**.
 
 ---
 
-## Paso 1 — Iniciar sesión 🔑
+## 1. Cómo queda armado
+
+```
+ Navegador ──HTTPS──> Proxy de Azure ──HTTP──> App web (.NET 10, Linux) ──> SQLite en /home/data (persistente)
+                                                      │
+ Simulador en su PC ─┐                                │ MQTT (prefijo fidelitas-sc935-invernadero-nube)
+ ESP32 en Wokwi ─────┴──────────> broker.hivemq.com <─┘
+```
+
+| Recurso de Azure | Nombre usado | Para qué |
+|---|---|---|
+| Grupo de recursos | `rg-invernadero` (North Central US) | "Carpeta" que agrupa todo; borrarlo borra todo |
+| Plan de App Service | `plan-invernadero` (Linux, **B1**, **West US 3**, 1 instancia) | El servidor. **Es lo que cobra** |
+| Aplicación web | `invernadero-iot-angelo` | La app; su nombre forma la URL y debe ser único en todo Azure |
+
+El grupo y el plan pueden estar en regiones distintas: eso pasó aquí por la cuota (ver §4, Paso 5).
+
+**Qué se cambió en el código para poder publicar** (todo ya está en este repositorio; detalle en `CLAUDE.md` §11):
+
+| Cambio | Por qué |
+|---|---|
+| Ruta de la BD por variable de entorno, y la carpeta se crea sola | En Azure la BD va en `/home/data`, la única carpeta que no se borra al reiniciar o republicar |
+| Modo WAL de SQLite configurable (apagado en Production) | `/home` es un disco de red y WAL da errores de bloqueo ahí |
+| `UseForwardedHeaders` | Azure recibe el HTTPS y pasa la solicitud por HTTP; sin esto la app redirigiría en ciclo |
+| Usuarios de Production: admin con contraseña de variable de entorno + usuario demo | Que en internet no existan las contraseñas de desarrollo publicadas en el README |
+| Prefijo MQTT propio `-nube` en web, simulador y firmware | Que la web local del curso y la de Azure no manden comandos a los mismos dispositivos |
+| Log de la zona horaria al arrancar | Confirmar que en Linux se usa `America/Costa_Rica` |
+
+---
+
+## 2. Costo y crédito
+
+- **B1 Linux ≈ US$13 al mes** (se cobra por hora, ≈ US$0.018/h, esté o no en uso).
+- **Azure for Students** da **US$100** de crédito por **12 meses**, sin tarjeta de crédito. Con el B1 alcanza
+  para unos **7 meses**.
+- **No se puede gastar más del crédito**: la suscripción de estudiante tiene un límite de gasto. Cuando se acaba
+  el crédito (o pasan los 12 meses), Azure **deshabilita la suscripción y detiene los recursos**; no cobra nada.
+  Solo cobraría si usted la convierte a "pago por uso" con una tarjeta. Mientras está deshabilitada, los datos
+  se conservan un tiempo limitado y luego se borran.
+- `az webapp stop` **no** detiene el cobro: lo que cobra es el **plan**. Para dejar de gastar hay que borrar
+  el plan o el grupo (§8).
+- Recomendado: en el portal, **Cost Management → Presupuestos**, cree un presupuesto (por ejemplo US$15/mes)
+  con aviso por correo al 80 %.
+
+---
+
+## 3. Antes de empezar (una sola vez)
+
+**Herramientas** (luego cierre y abra PowerShell):
+
+```powershell
+winget install Microsoft.DotNet.SDK.10
+```
+
+```powershell
+winget install Microsoft.AzureCLI
+```
+
+Comprobación: `dotnet --version` debe mostrar `10.0.x` y `az version` debe responder.
+
+**Código:** clone el repositorio y **entre a su carpeta**. Todos los pasos siguientes se ejecutan ahí:
+
+```powershell
+git clone https://github.com/Angelo-SV/InvernaderoIoT-Nube.git
+```
+
+```powershell
+cd InvernaderoIoT-Nube
+```
+
+> ⚠️ **Problema real:** la primera vez se publicó desde la carpeta del proyecto original del curso
+> (`InvernaderoIoT`), que no tiene los cambios de producción. La app no arrancaba y el despliegue se quedaba en
+> "Starting the site…" para siempre. **Revise que la ruta del prompt termine en `InvernaderoIoT-Nube`.**
+
+**Compruebe que todo compila y pasa las pruebas:**
+
+```powershell
+dotnet build; dotnet test
+```
+
+---
+
+## 4. Crear la infraestructura
+
+### Paso 1 — Iniciar sesión 🔑
 
 ```powershell
 az login
 ```
-
-Se abre el navegador; entra con la cuenta de Azure for Students. Luego confirma la suscripción:
 
 ```powershell
 az account show --query "{suscripcion:name, estado:state}" -o table
@@ -38,67 +108,74 @@ az account show --query "{suscripcion:name, estado:state}" -o table
 
 Debe decir **Azure for Students** y **Enabled**.
 
-## Paso 2 — Elegir la región
+> ⚠️ **Problema real — MFA:** el primer comando que crea algo falló con
+> `AADSTS50076 ... you must use multi-factor authentication`. Las cuentas universitarias exigen verificación en
+> dos pasos para crear recursos. **Solución:** ejecutar `az logout` y luego **el `az login` completo que muestra el
+> propio mensaje de error** (trae `--tenant`, `--scope` y `--claims-challenge`), y aprobar la verificación en el
+> navegador. Si dice que no tiene métodos de MFA, regístrelos en <https://aka.ms/mfasetup>.
 
-Costa Rica no tiene región de Azure. Las recomendadas (más cercanas y con buen precio) son
-**South Central US** (`southcentralus`, Texas) o **East US 2** (`eastus2`).
-
-Azure for Students a veces limita las regiones. Para ver cuáles permite tu suscripción:
+### Paso 2 — Ver qué regiones permite su suscripción
 
 ```powershell
 az policy assignment list --query "[].{politica:displayName, regiones:parameters.listOfAllowedLocations.value}" -o json
 ```
 
-Si sale una lista de regiones, elige `southcentralus` si está; si no, `eastus2` o la primera de EE. UU. de la lista.
-Si sale vacío (`[]`), no hay límite: usa `southcentralus`.
+> ⚠️ **Problema real — regiones:** la suscripción solo permitía `centralus`, `northcentralus`, `canadacentral`,
+> `westus` y `westus3` (no South Central US ni East US 2, que eran las recomendadas). Si la lista sale vacía,
+> no hay límite. Costa Rica no tiene región propia; cualquiera de EE. UU. funciona bien.
 
-## Paso 3 — Definir los nombres (solo variables, no gasta nada)
+### Paso 3 — Definir los nombres
 
-Cambia `invernadero-iot-angelo` si al crear la app Azure dice que el nombre ya existe.
-
-```powershell
-$rg = "rg-invernadero"; $plan = "plan-invernadero"; $app = "invernadero-iot-angelo"; $region = "southcentralus"
-```
-
-> Si cierras PowerShell, vuelve a ejecutar esta línea antes de seguir.
-
-## Paso 4 — Confirmar que Azure tiene .NET 10 en Linux
+Cambie `$app` por un nombre propio (minúsculas, números y guiones): forma la URL y debe ser único en Azure.
+`$region` es la región del **grupo**: use la primera de su lista del Paso 2.
+`$regionesPlan` son las regiones donde se intentará crear el **plan** (las de su lista, en orden de preferencia).
 
 ```powershell
-az webapp list-runtimes --os linux -o tsv | Select-String "DOTNETCORE"
+$rg = "rg-invernadero"; $plan = "plan-invernadero"; $app = "invernadero-iot-angelo"; $region = "northcentralus"; $regionesPlan = "northcentralus","centralus","westus3","westus","canadacentral"
 ```
 
-Debe aparecer **`DOTNETCORE:10.0`**. Si no aparece, **detente aquí** y avísame (habría que usar otra versión
-o un contenedor).
+> Si cierra PowerShell, vuelva a ejecutar esta línea (y `cd InvernaderoIoT-Nube`) antes de seguir.
 
-## Paso 5 — Crear el grupo de recursos (gratis)
+### Paso 4 — Confirmar que Azure tiene .NET 10 en Linux y crear el grupo
+
+```powershell
+az webapp list-runtimes --os linux -o tsv | Select-String "DOTNETCORE:10"
+```
+
+Debe aparecer `DOTNETCORE:10.0`. Luego (gratis):
 
 ```powershell
 az group create --name $rg --location $region -o table
 ```
 
-Si dice que la región no está permitida, vuelve al Paso 2 y elige otra.
+### Paso 5 — Crear el plan B1 Linux 💳
 
-## Paso 6 — Crear el plan B1 Linux 💳
-
-**Desde aquí empieza a cobrar** (≈ US$0.018 por hora).
+Desde aquí **empieza el cobro**. El comando prueba las regiones de `$regionesPlan` en orden y se detiene en la
+primera que funciona:
 
 ```powershell
-az appservice plan create --resource-group $rg --name $plan --is-linux --sku B1 -o table
+foreach ($r in $regionesPlan) { Write-Host "Probando $r..."; az appservice plan create --resource-group $rg --name $plan --is-linux --sku B1 --location $r -o table; if ($LASTEXITCODE -eq 0) { Write-Host "Plan creado en $r"; break } }
 ```
 
-## Paso 7 — Crear la aplicación web 💳
+> ⚠️ **Problema real — cuota:** en `northcentralus` y `centralus` falló con
+> `Operation cannot be completed without additional quota ... Current Limit (B1 App Service instances): 0`.
+> Azure asigna a cada suscripción una cuota de servidores **por región**, y en algunas es 0. Se creó en
+> **`westus3`**. Si fallan todas: pida cuota en <https://aka.ms/azure-quota> (proveedor **App Service**, límite
+> **B1** = 1 en una región permitida; es gratis, pero puede tardar o ser rechazada).
+
+### Paso 6 — Crear la aplicación web 💳
+
+La app se crea en la región del plan.
 
 ```powershell
 az webapp create --resource-group $rg --plan $plan --name $app --runtime "DOTNETCORE:10.0" -o table
 ```
 
-Si dice que el nombre ya está en uso, cambia `$app` (Paso 3) y repite este paso.
+Si dice que el nombre ya existe, cambie `$app` (Paso 3) y repita.
 
-## Paso 8 — Ajustes del servidor
+### Paso 7 — Ajustes del servidor
 
-Always On (para que los servicios de fondo y MQTT no se duerman), WebSockets (para SignalR),
-solo HTTPS, y el comando con el que arranca la app:
+Always On (que MQTT y los servicios de fondo no se duerman), WebSockets (SignalR), comando de arranque y solo HTTPS:
 
 ```powershell
 az webapp config set --resource-group $rg --name $app --always-on true --web-sockets-enabled true --startup-file "dotnet Invernadero.Web.dll" -o none
@@ -108,9 +185,9 @@ az webapp config set --resource-group $rg --name $app --always-on true --web-soc
 az webapp update --resource-group $rg --name $app --https-only true -o none
 ```
 
-La app debe correr con **una sola instancia** (es la opción por defecto del B1; no actives el escalado).
+La app debe correr con **una sola instancia** (la caché de zonas vive en memoria): no active el escalado.
 
-## Paso 9 — Variables de entorno (sin la contraseña)
+### Paso 8 — Variables de entorno
 
 ```powershell
 az webapp config appsettings set --resource-group $rg --name $app -o none --settings "ASPNETCORE_ENVIRONMENT=Production" "ConnectionStrings__Invernadero=Data Source=/home/data/invernadero.db" "Invernadero__UsarWal=false" "Mqtt__PrefijoTopics=fidelitas-sc935-invernadero-nube" "WEBSITES_ENABLE_APP_SERVICE_STORAGE=true"
@@ -118,56 +195,76 @@ az webapp config appsettings set --resource-group $rg --name $app -o none --sett
 
 | Variable | Qué hace |
 |---|---|
-| `ASPNETCORE_ENVIRONMENT=Production` | Modo producción: sin usuarios de desarrollo, con HTTPS |
-| `ConnectionStrings__Invernadero` | La BD en `/home/data`, que **no se borra** al reiniciar o republicar |
-| `Invernadero__UsarWal=false` | SQLite en modo normal (en `/home` el modo WAL da errores) |
-| `Mqtt__PrefijoTopics` | Prefijo propio de la nube (no choca con la web local del curso) |
-| `WEBSITES_ENABLE_APP_SERVICE_STORAGE=true` | Asegura que `/home` sea almacenamiento persistente |
+| `ASPNETCORE_ENVIRONMENT=Production` | Modo producción: sin usuarios de desarrollo, HTTPS obligatorio |
+| `ConnectionStrings__Invernadero` | La BD en `/home/data` (persistente) |
+| `Invernadero__UsarWal=false` | SQLite en modo normal (también viene en `appsettings.Production.json`) |
+| `Mqtt__PrefijoTopics` | Prefijo propio de la nube |
+| `WEBSITES_ENABLE_APP_SERVICE_STORAGE=true` | Asegura que `/home` sea persistente |
 
-## Paso 10 — Contraseña del Administrador 🔑
+### Paso 9 — Contraseña del Administrador 🔑
 
-Hazlo **en el portal** (así la contraseña no queda en el historial de PowerShell):
+Hágalo **en el portal**, para que la contraseña no quede en el historial de PowerShell:
 
-1. Entra a <https://portal.azure.com> → busca tu app (`invernadero-iot-angelo`).
-2. Menú **Configuración → Variables de entorno** → pestaña **Configuración de la aplicación** → **+ Agregar**.
-3. Nombre: `Invernadero__ContrasenaAdminInicial` · Valor: una contraseña tuya de **al menos 8 caracteres**.
+1. <https://portal.azure.com> → busque su app.
+2. **Configuración → Variables de entorno → Configuración de la aplicación → + Agregar**.
+3. Nombre: `Invernadero__ContrasenaAdminInicial` · Valor: una contraseña propia de **8 caracteres o más**.
 4. **Aplicar** y confirmar.
 
-Guárdala en un lugar seguro: con ella entras como `admin@invernadero.local`. Solo se usa la **primera vez**
-(cuando la BD está vacía); después puedes cambiarla desde la app (menú del usuario) y la variable ya no importa.
+Con ella entra como `admin@invernadero.local`. Solo se usa la **primera vez** (BD vacía); después se cambia desde
+la app (menú del usuario). Si falta, la app no arranca y el registro dice `Falta la contraseña inicial del Administrador`.
 
-Para revisar que todas las variables quedaron (los valores aparecen; no compartas esa salida):
+Para revisar los nombres de las variables (no comparta la salida con valores):
 
 ```powershell
 az webapp config appsettings list --resource-group $rg --name $app --query "[].name" -o tsv
 ```
 
-## Paso 11 — Publicar la aplicación
+Deben aparecer 6 nombres.
 
-Compila en modo Release en una carpeta temporal (fuera del repo):
+---
+
+## 5. Publicar (y republicar)
+
+Repita estos pasos cada vez que cambie el código. **Desde la carpeta `InvernaderoIoT-Nube`.**
+
+**1. Compilar en una carpeta limpia, fuera del repositorio:**
 
 ```powershell
-dotnet publish src/Invernadero.Web -c Release -o "$env:TEMP\invernadero-publicado"
+Remove-Item "$env:TEMP\invernadero-publicado" -Recurse -Force -ErrorAction SilentlyContinue; dotnet publish src/Invernadero.Web -c Release -o "$env:TEMP\invernadero-publicado"
 ```
 
-Arma el zip. Se usa `tar` (viene con Windows) y no `Compress-Archive`, porque este último, en
-PowerShell 5.1, guarda las rutas con `\` y Linux no las entiende:
+**2. Comprobar que es la versión de la nube** (debe decir `True` y mostrar el prefijo `-nube`):
+
+```powershell
+Test-Path "$env:TEMP\invernadero-publicado\appsettings.Production.json"; Select-String -Path "$env:TEMP\invernadero-publicado\appsettings.json" -Pattern "PrefijoTopics"
+```
+
+Si dice `False` o el prefijo no termina en `-nube`, está en la carpeta equivocada: deténgase.
+
+**3. Armar el zip** con `tar` (viene con Windows). No use `Compress-Archive`: en PowerShell 5.1 guarda las rutas
+con `\` y Linux no las entiende.
 
 ```powershell
 Remove-Item "$env:TEMP\invernadero.zip" -ErrorAction SilentlyContinue; tar -a -cf "$env:TEMP\invernadero.zip" -C "$env:TEMP\invernadero-publicado" .
 ```
 
-Súbelo:
+**4. Subir:**
 
 ```powershell
 az webapp deploy --resource-group $rg --name $app --src-path "$env:TEMP\invernadero.zip" --type zip
 ```
 
-Tarda 1–3 minutos. Para **republicar** después de un cambio, repite los tres comandos de este paso.
+> ⚠️ **Problema real — "Starting the site…" sin fin:** aunque la app arranca en ~45 s, el comando puede quedarse
+> repitiendo `Status: Starting the site...` durante minutos. Azure revisa el sitio con una dirección interna y la
+> app responde a todo lo que no es el Login con una redirección, así que el comando no se entera de que arrancó.
+> **Si pasa más de 1 minuto: `Ctrl+C` (responda `S`) y revise el registro (§6).** Si dice `Application started`,
+> la publicación está bien.
 
-## Paso 12 — Revisar que arrancó (registros)
+---
 
-Activa los registros y míralos en vivo (Ctrl+C para salir):
+## 6. Revisar que arrancó
+
+Activar los registros (una sola vez) y verlos en vivo (`Ctrl+C` para salir):
 
 ```powershell
 az webapp log config --resource-group $rg --name $app --docker-container-logging filesystem -o none
@@ -177,62 +274,96 @@ az webapp log config --resource-group $rg --name $app --docker-container-logging
 az webapp log tail --resource-group $rg --name $app
 ```
 
-Abre la app en el navegador (siguiente paso) para que arranque y busca en el registro:
+Debe aparecer:
 
-- `Zona horaria para mostrar fechas: America/Costa_Rica` ✅
-- `Hosting environment: Production` ✅
-- `Conectado al broker MQTT broker.hivemq.com:1883 ... fidelitas-sc935-invernadero-nube/+/lecturas` ✅
+- `Zona horaria para mostrar fechas: America/Costa_Rica`
+- `Application started` y `Hosting environment: Production`
+- `Conectado al broker MQTT ... Suscrito a fidelitas-sc935-invernadero-nube/+/lecturas ...`
 
-Si ves `Falta la contraseña inicial del Administrador`, revisa el Paso 10 y reinicia:
-`az webapp restart --resource-group $rg --name $app`.
+El aviso `Failed to determine the https port for redirect` es **normal** en Azure: el HTTPS lo maneja el proxy
+y la opción "solo HTTPS" del Paso 7.
 
-## Paso 13 — Prueba final desde la URL pública
+Para reiniciar la app (por ejemplo, después de cambiar una variable):
+
+```powershell
+az webapp restart --resource-group $rg --name $app
+```
+
+---
+
+## 7. Prueba final
 
 ```powershell
 start "https://$app.azurewebsites.net"
 ```
 
-1. **Login demo:** `demo@invernadero.local` / `DemoInvernadero2026` → se ve el Panel (zonas en "Sin datos").
-2. **Simulador** en tu PC, desde la carpeta de la **copia** (otra ventana de PowerShell):
+1. **Seguridad:** intente entrar con `admin@invernadero.local` / `Admin123!` (contraseña de desarrollo).
+   **Debe fallar** con "Correo o contraseña incorrectos".
+2. **Admin:** entre con su contraseña del Paso 9. En **Usuarios** solo deben estar el Administrador y el Usuario demo.
+3. **Simulador (Zonas 2 y 3)** en su PC, en otra ventana, desde la carpeta `InvernaderoIoT-Nube`:
 
    ```powershell
-   cd "C:\Users\assv9\Desktop\Portafolio de Proyectos\InvernaderoIoT-Nube"; dotnet run --project src/Invernadero.Simulador
+   dotnet run --project src/Invernadero.Simulador
    ```
 
-   En unos 5 s las Zonas 2 y 3 pasan a **En línea** y los valores cambian solos.
-3. **Comando manual:** en la Zona 2 cambia el modo a **Manual** y pulsa **Encender** en Ventilación. En la
-   consola del simulador debe salir `comando recibido → encender ventilacion` y en la web el actuador queda encendido.
-4. **Alerta:** cierra sesión y entra como `admin@invernadero.local` (tu contraseña del Paso 10). En
-   **Zonas y perfiles** edita **Lechuga** y baja la *Temperatura máxima* a un valor menor que la temperatura
-   actual de la Zona 2 (por ejemplo 16). En unos segundos el contador de **Alertas activas** sube y en
-   `/Alertas` aparece "Temperatura … supera el máximo …". Luego deja Lechuga como estaba (24).
-5. **(Opcional) Zona 1 con Wokwi:** en tu proyecto de Wokwi haz **Save a copy** y, en la copia, cambia la línea
-   `const char* PREFIJO = "fidelitas-sc935-invernadero";` por
-   `const char* PREFIJO = "fidelitas-sc935-invernadero-nube";`. Al darle Play, la Zona 1 pasa a En línea.
-   Tu proyecto original de Wokwi queda igual para la presentación local.
+   En unos 5 s las Zonas 2 y 3 pasan a **En línea** y los valores cambian solos, sin recargar.
+4. **Zona 1 (Wokwi):** en Wokwi abra su proyecto del ESP32 → **Save → Save a copy**, y en la **copia** deje la línea
+   `const char* PREFIJO        = "fidelitas-sc935-invernadero-nube";` (es lo que ya trae
+   `firmware/esp32-zona1/sketch.ino` de este repositorio). **Save** y **Play**: en ~10 s la Zona 1 queda En línea.
 
-Cuando todo esto funcione, el siguiente paso (conmigo) es poner la URL y el usuario demo en el README.
+   > ⚠️ **Problema real:** la primera vez la Zona 1 no aparecía porque Wokwi tenía abierto el proyecto **original**,
+   > con el prefijo del curso (sin `-nube`): el ESP32 publicaba en temas que la web de Azure no escucha. El
+   > proyecto original de Wokwi se conserva sin cambios para la versión local.
+
+5. **Comando manual:** en la Zona 2 cambie el modo a **Manual** y pulse **Encender** en Ventilación. La consola del
+   simulador muestra `comando recibido → encender ventilacion` y la web deja el actuador encendido.
+6. **Alerta:** como admin, en **Zonas y perfiles** edite **Lechuga** y baje la *Temperatura máxima* por debajo de la
+   temperatura actual de la Zona 2. En segundos sube el contador de **Alertas activas**. Después devuélvala a 24.
+7. **Rol Operador:** entre como `demo@invernadero.local`: no deben verse "Zonas y perfiles" ni "Usuarios", y
+   `/Admin/Usuarios` debe mostrar "Acceso denegado".
+8. **Persistencia (opcional):** reinicie la app (§6); las lecturas, alertas y eventos anteriores deben seguir ahí.
+
+### Validaciones hechas en la primera publicación
+
+| Prueba | Resultado |
+|---|---|
+| Panel en tiempo real | Las 3 zonas se actualizan cada 5 s sin recargar |
+| SignalR | Conectado por WebSocket seguro (`wss://…/hubs/invernadero`) |
+| Detalle de zona | Las 4 gráficas cargan con datos; sin errores en la consola |
+| Páginas | Alertas, Reportes, Zonas y perfiles y Usuarios → 200; dirección inexistente → página 404 en español |
+| CSV (Admin) | Se genera con fechas en hora de Costa Rica |
+| Usuarios | Solo `admin@` y `demo@`; los de desarrollo no existen |
+| HTTPS | `http://` → `https://` (301) y HSTS activo |
+| Sin sesión | Admin, Alertas y CSV redirigen al Login; el hub de SignalR responde 401 |
+| Reglas y alertas | Alertas Advertencia y Crítica; la regla de ventilación (RN-08) enciende y apaga sola |
+| Configuración en Azure | Always On, WebSockets, runtime `DOTNETCORE:10.0`, solo HTTPS, 1 instancia, 6 variables |
 
 ---
 
-## Problemas comunes
+## 8. Problemas comunes
 
-| Síntoma | Qué revisar |
+| Síntoma | Causa probable y solución |
 |---|---|
-| "Application Error" o la página no carga | `az webapp log tail ...` (Paso 12): el error real sale ahí |
-| El panel no se actualiza solo ("Tiempo real" no activo) | WebSockets activado (Paso 8) |
-| Las zonas siguen en "Sin datos" con el simulador corriendo | ¿El simulador corre desde la carpeta **-Nube**? Su consola debe decir "Conectado a broker.hivemq.com" |
-| La app tarda en abrir la primera vez | Normal tras publicar o reiniciar (arranque en frío, ~30 s) |
-| Después de republicar hay que iniciar sesión de nuevo | Normal: se reinicia la app. Los datos no se pierden (están en `/home/data`) |
+| `AADSTS50076 ... multi-factor authentication` | Cuenta con MFA obligatorio: `az logout` y el `az login` que muestra el error (Paso 1) |
+| `RequestDisallowedByPolicy` o región no permitida | Use una región de la lista del Paso 2 |
+| `Operation cannot be completed without additional quota` | Cuota 0 en esa región: pruebe otra (Paso 5) o pida cuota |
+| `Website with given name ... already exists` | El nombre de la app ya existe en Azure: cambie `$app` |
+| "Starting the site…" sin fin al publicar | Ver §5: `Ctrl+C` y revisar el registro. Si el registro muestra errores, siga la fila correspondiente |
+| La app nunca arranca y el paquete no trae `appsettings.Production.json` | Se publicó el proyecto original del curso (no sabe crear `/home/data`): publique desde `InvernaderoIoT-Nube` (§5, paso 2) |
+| `Falta la contraseña inicial del Administrador` | Falta la variable del Paso 9; agréguela y reinicie |
+| El panel no se actualiza solo | WebSockets apagado (Paso 7) |
+| Zonas en "Sin datos" con el simulador corriendo | El simulador o Wokwi usan el prefijo del curso: corra el simulador desde `InvernaderoIoT-Nube` y use la copia de Wokwi con `-nube` |
+| La primera carga tarda | Normal tras publicar o reiniciar (~30–45 s) |
+| Tras republicar hay que iniciar sesión otra vez | Normal: la app se reinicia. Los datos siguen en `/home/data` |
 
-## Cómo dejar de gastar crédito
+---
 
-- **Pausar del todo** (borra la app y la BD de Azure; el código sigue en GitHub):
+## 9. Dejar de gastar crédito o borrar todo
 
-  ```powershell
-  az group delete --name rg-invernadero --yes
-  ```
+Borrar todo (app, plan y BD de Azure; el código sigue en GitHub). **No se puede deshacer**:
 
-- `az webapp stop` **no** detiene el cobro del plan B1.
-- Recomendado: en el portal, **Cost Management → Presupuestos**, crea un presupuesto de, por ejemplo, US$15/mes
-  con aviso por correo al 80 %.
+```powershell
+az group delete --name rg-invernadero --yes
+```
+
+Para volver a publicar más adelante, repita esta guía desde §4 (unos 15 minutos).
