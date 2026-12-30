@@ -67,6 +67,7 @@ InvernaderoIoT/
 │   │   ├── Mqtt/                      → mensajes (DTO), cliente, topics
 │   │   └── wwwroot/js/                → panel.js, zona.js (SignalR + Chart.js)
 │   ├── Invernadero.Compartido/        → DTOs de mensajes MQTT y constantes de topics (usados por Web y Simulador)
+│   ├── Invernadero.Simulacion/        → dispositivos simulados y su conexión MQTT (los usan la consola y el modo demo)
 │   └── Invernadero.Simulador/         → consola que simula las zonas 2 y 3
 ├── tests/
 │   └── Invernadero.Tests/             → xUnit
@@ -191,9 +192,18 @@ localmente"; el resto de las reglas (stack, convenciones, seguridad, forma de tr
     `Invernadero__ContrasenaAdminInicial` (obligatoria la primera vez; nunca va en el repo);
   - un **usuario demo** con rol **Operador** (`Invernadero:UsuarioDemo` en `appsettings.Production.json`),
     el único que aparece en el README.
-- **MQTT**: esta copia usa su propio prefijo, `fidelitas-sc935-invernadero-nube`, en la web, el simulador y el
-  firmware. Así la web local del curso (prefijo original) y la de la nube nunca mandan comandos a los mismos
-  dispositivos. Regla: no correr la web de esta copia en local al mismo tiempo que la de Azure.
+- **MQTT**: el repo trae el prefijo `invernadero-iot-local` (web, simulador y firmware). El de Azure es otro y
+  existe **solo** en la variable `Mqtt__PrefijoTopics`: no escribirlo en el repo. Así, quien clone el proyecto no
+  publica datos en la app en vivo, y la web local y la de Azure nunca mandan comandos a los mismos dispositivos.
+- **Modo demo** (`Demo__Activo=true`, apagado por defecto): `SimuladorDemoService` simula las 3 zonas de
+  `Demo:Dispositivos` dentro de la web, con su propio cliente MQTT y pasando por el broker real. Usa
+  `MotorSimulacion` (proyecto `Invernadero.Simulacion`), el mismo código que la consola. Wokwi se conserva para la
+  versión local. No encender el modo demo con el simulador de consola o Wokwi usando el mismo prefijo.
+- **Fuera de los requerimientos del curso, aprobado por el usuario (29/12/2026)**; solo activo en Production:
+  - `Invernadero:DiasRetencionLecturas` = 35: `RetencionLecturasService` borra cada hora las lecturas más viejas
+    (alertas, eventos y riegos se conservan). Los reportes consultan 31 días como máximo.
+  - `Reglas:MinutosMaximoModoManual` = 30: el supervisor devuelve la zona a Automático.
+  - La cuenta demo no puede cambiar su propia contraseña (el Administrador sí puede restablecerla).
 - **Secretos**: nada de contraseñas reales, cadenas de Azure ni perfiles de publicación en el repo; van como
   variables de entorno (Configuración de la App Service).
 
@@ -220,6 +230,8 @@ localmente"; el resto de las reglas (stack, convenciones, seguridad, forma de tr
     código: la redirección al Login no afecta al chequeo de arranque de Azure.
   - Wokwi: el proyecto original queda con el prefijo del curso; la Zona 1 de la nube usa una copia ("Save a copy")
     con el prefijo `-nube`.
-- [ ] Etapa 4 — Modo demo (simulación dentro del servidor) y plan para F1 — solo propuesta.
+- [ ] Etapa 4 — Modo demo programado en la rama `modo-demo` *(verificado en local en modo Production, sobre la app
+  publicada y con el broker real)*. Falta publicarlo en Azure, el README de GitHub y el plan para F1.
+- La versión entregada en el curso está marcada con la etiqueta `v1.0-curso`.
 - Nota: `RendimientoTests.HistorialDeReportes_1Dia_Y_7Dias_EsRapido_RNF08` falla de vez en cuando al correr
   toda la suite en paralelo (límite de 2 s); también pasa en el original. Sola, siempre pasa.

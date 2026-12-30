@@ -16,10 +16,14 @@ Resultado: **https://invernadero-iot-angelo.azurewebsites.net** (plan B1 en **We
 
 ```
  Navegador ──HTTPS──> Proxy de Azure ──HTTP──> App web (.NET 10, Linux) ──> SQLite en /home/data (persistente)
-                                                      │
- Simulador en su PC ─┐                                │ MQTT (prefijo fidelitas-sc935-invernadero-nube)
- ESP32 en Wokwi ─────┴──────────> broker.hivemq.com <─┘
+                                                      │  ▲
+                          simulador de las 3 zonas ───┤  │ MQTT (prefijo propio de Azure)
+                          (modo demo, misma app)      ▼  │
+                                                broker.hivemq.com
 ```
+
+Con el **modo demo** la propia app simula los dispositivos y publica por MQTT, así que no depende de su PC. El
+simulador de consola y Wokwi quedan para la versión local.
 
 | Recurso de Azure | Nombre usado | Para qué |
 |---|---|---|
@@ -37,7 +41,10 @@ El grupo y el plan pueden estar en regiones distintas: eso pasó aquí por la cu
 | Modo WAL de SQLite configurable (apagado en Production) | `/home` es un disco de red y WAL da errores de bloqueo ahí |
 | `UseForwardedHeaders` | Azure recibe el HTTPS y pasa la solicitud por HTTP; sin esto la app redirigiría en ciclo |
 | Usuarios de Production: admin con contraseña de variable de entorno + usuario demo | Que en internet no existan las contraseñas de desarrollo publicadas en el README |
-| Prefijo MQTT propio `-nube` en web, simulador y firmware | Que la web local del curso y la de Azure no manden comandos a los mismos dispositivos |
+| Prefijo MQTT de Azure solo en una variable de entorno | Que quien clone el repositorio no publique datos en la app en vivo |
+| Modo demo (`Demo__Activo`) | Que las 3 zonas tengan datos sin depender de un PC ni de Wokwi |
+| Borrado de lecturas de más de 35 días | Que la base de datos no crezca sin límite (≈ 52 000 lecturas por día) |
+| Regreso a Automático a los 30 min y contraseña demo fija | Que un visitante no deje la app inservible para los demás |
 | Log de la zona horaria al arrancar | Confirmar que en Linux se usa `America/Costa_Rica` |
 
 ---
@@ -189,8 +196,14 @@ La app debe correr con **una sola instancia** (la caché de zonas vive en memori
 
 ### Paso 8 — Variables de entorno
 
+Primero, un prefijo MQTT único, que no debe escribirse en el repositorio:
+
 ```powershell
-az webapp config appsettings set --resource-group $rg --name $app -o none --settings "ASPNETCORE_ENVIRONMENT=Production" "ConnectionStrings__Invernadero=Data Source=/home/data/invernadero.db" "Invernadero__UsarWal=false" "Mqtt__PrefijoTopics=fidelitas-sc935-invernadero-nube" "WEBSITES_ENABLE_APP_SERVICE_STORAGE=true"
+$prefijo = "invernadero-" + [guid]::NewGuid().ToString("N").Substring(0, 12)
+```
+
+```powershell
+az webapp config appsettings set --resource-group $rg --name $app -o none --settings "ASPNETCORE_ENVIRONMENT=Production" "ConnectionStrings__Invernadero=Data Source=/home/data/invernadero.db" "Invernadero__UsarWal=false" "Mqtt__PrefijoTopics=$prefijo" "Demo__Activo=true" "WEBSITES_ENABLE_APP_SERVICE_STORAGE=true"
 ```
 
 | Variable | Qué hace |
@@ -198,7 +211,8 @@ az webapp config appsettings set --resource-group $rg --name $app -o none --sett
 | `ASPNETCORE_ENVIRONMENT=Production` | Modo producción: sin usuarios de desarrollo, HTTPS obligatorio |
 | `ConnectionStrings__Invernadero` | La BD en `/home/data` (persistente) |
 | `Invernadero__UsarWal=false` | SQLite en modo normal (también viene en `appsettings.Production.json`) |
-| `Mqtt__PrefijoTopics` | Prefijo propio de la nube |
+| `Mqtt__PrefijoTopics` | Prefijo propio de Azure (distinto al del repositorio) |
+| `Demo__Activo=true` | La app simula las 3 zonas |
 | `WEBSITES_ENABLE_APP_SERVICE_STORAGE=true` | Asegura que `/home` sea persistente |
 
 ### Paso 9 — Contraseña del Administrador 🔑
@@ -219,7 +233,7 @@ Para revisar los nombres de las variables (no comparta la salida con valores):
 az webapp config appsettings list --resource-group $rg --name $app --query "[].name" -o tsv
 ```
 
-Deben aparecer 6 nombres.
+Deben aparecer 7 nombres.
 
 ---
 
@@ -233,13 +247,13 @@ Repita estos pasos cada vez que cambie el código. **Desde la carpeta `Invernade
 Remove-Item "$env:TEMP\invernadero-publicado" -Recurse -Force -ErrorAction SilentlyContinue; dotnet publish src/Invernadero.Web -c Release -o "$env:TEMP\invernadero-publicado"
 ```
 
-**2. Comprobar que es la versión de la nube** (debe decir `True` y mostrar el prefijo `-nube`):
+**2. Comprobar que es la versión de la nube** (debe decir `True` y mostrar `invernadero-iot-local`):
 
 ```powershell
 Test-Path "$env:TEMP\invernadero-publicado\appsettings.Production.json"; Select-String -Path "$env:TEMP\invernadero-publicado\appsettings.json" -Pattern "PrefijoTopics"
 ```
 
-Si dice `False` o el prefijo no termina en `-nube`, está en la carpeta equivocada: deténgase.
+Si dice `False` o muestra otro prefijo, está en la carpeta equivocada: deténgase.
 
 **3. Armar el zip** con `tar` (viene con Windows). No use `Compress-Archive`: en PowerShell 5.1 guarda las rutas
 con `\` y Linux no las entiende.
@@ -267,6 +281,23 @@ de esta publicación.
 
 ---
 
+### Pasar una app ya publicada al modo demo (una sola vez)
+
+Si la app se publicó antes de que existiera el modo demo, republique con los pasos de arriba y después defina las
+dos variables nuevas. El prefijo anterior estuvo escrito en el repositorio, por eso se cambia:
+
+```powershell
+$prefijo = "invernadero-" + [guid]::NewGuid().ToString("N").Substring(0, 12)
+```
+
+```powershell
+az webapp config appsettings set --resource-group $rg --name $app -o none --settings "Mqtt__PrefijoTopics=$prefijo" "Demo__Activo=true"
+```
+
+Azure reinicia la app sola. La base de datos, los usuarios y las contraseñas no cambian.
+
+---
+
 ## 6. Revisar que arrancó
 
 Activar los registros (una sola vez) y verlos en vivo (`Ctrl+C` para salir):
@@ -283,7 +314,8 @@ Debe aparecer:
 
 - `Zona horaria para mostrar fechas: America/Costa_Rica`
 - `Application started` y `Hosting environment: Production`
-- `Conectado al broker MQTT ... Suscrito a fidelitas-sc935-invernadero-nube/+/lecturas ...`
+- `Conectado al broker MQTT ... Suscrito a <su prefijo>/+/lecturas ...`
+- `Modo demo activo: la web simula esp32-zona1, sim-zona2, sim-zona3.` y `Demo: Conectado a broker.hivemq.com...`
 
 Si la app no aparece en ese registro, mire el **registro de la plataforma**, que dice si Azure pudo arrancar el
 contenedor: en el portal, su app → **Herramientas de desarrollo → Herramientas avanzadas → Ir** (Kudu) →
@@ -311,23 +343,11 @@ start "https://$app.azurewebsites.net"
 1. **Seguridad:** intente entrar con `admin@invernadero.local` / `Admin123!` (contraseña de desarrollo).
    **Debe fallar** con "Correo o contraseña incorrectos".
 2. **Admin:** entre con su contraseña del Paso 9. En **Usuarios** solo deben estar el Administrador y el Usuario demo.
-3. **Simulador (Zonas 2 y 3)** en su PC, en otra ventana, desde la carpeta `InvernaderoIoT-Nube`:
-
-   ```powershell
-   dotnet run --project src/Invernadero.Simulador
-   ```
-
-   En unos 5 s las Zonas 2 y 3 pasan a **En línea** y los valores cambian solos, sin recargar.
-4. **Zona 1 (Wokwi):** en Wokwi abra su proyecto del ESP32 → **Save → Save a copy**, y en la **copia** deje la línea
-   `const char* PREFIJO        = "fidelitas-sc935-invernadero-nube";` (es lo que ya trae
-   `firmware/esp32-zona1/sketch.ino` de este repositorio). **Save** y **Play**: en ~10 s la Zona 1 queda En línea.
-
-   > ⚠️ **Problema real:** la primera vez la Zona 1 no aparecía porque Wokwi tenía abierto el proyecto **original**,
-   > con el prefijo del curso (sin `-nube`): el ESP32 publicaba en temas que la web de Azure no escucha. El
-   > proyecto original de Wokwi se conserva sin cambios para la versión local.
-
-5. **Comando manual:** en la Zona 2 cambie el modo a **Manual** y pulse **Encender** en Ventilación. La consola del
-   simulador muestra `comando recibido → encender ventilacion` y la web deja el actuador encendido.
+3. **Las 3 zonas** pasan a **En línea** unos segundos después del arranque, con su PC sin correr nada.
+4. **Wokwi y el simulador de consola** no se usan con la app de Azure: usan el prefijo del repositorio y sirven para
+   la versión local. Si se conectaran con el prefijo de Azure, la zona recibiría datos de dos fuentes a la vez.
+5. **Comando manual:** en la Zona 2 cambie el modo a **Manual** y pulse **Encender** en Ventilación. En un
+   segundo la web muestra el actuador encendido. A los 30 minutos la zona vuelve sola a Automático.
 6. **Alerta:** como admin, en **Zonas y perfiles** edite **Lechuga** y baje la *Temperatura máxima* por debajo de la
    temperatura actual de la Zona 2. En segundos sube el contador de **Alertas activas**. Después devuélvala a 24.
 7. **Rol Operador:** entre como `demo@invernadero.local`: no deben verse "Zonas y perfiles" ni "Usuarios", y
@@ -335,6 +355,8 @@ start "https://$app.azurewebsites.net"
 8. **Persistencia (opcional):** reinicie la app (§6); las lecturas, alertas y eventos anteriores deben seguir ahí.
 
 ### Validaciones hechas en la primera publicación
+
+(Con el simulador de consola y Wokwi, antes del modo demo.)
 
 | Prueba | Resultado |
 |---|---|
@@ -363,7 +385,8 @@ start "https://$app.azurewebsites.net"
 | El registro de la plataforma dice `Container exited with exit code 134 during startup` | La app se cae al arrancar. Revise `az webapp log tail`; si el paquete no trae `appsettings.Production.json`, se publicó el proyecto original del curso (no sabe crear `/home/data`): publique desde `InvernaderoIoT-Nube` (§5, paso 2) |
 | `Falta la contraseña inicial del Administrador` | Falta la variable del Paso 9; agréguela y reinicie |
 | El panel no se actualiza solo | WebSockets apagado (Paso 7) |
-| Zonas en "Sin datos" con el simulador corriendo | El simulador o Wokwi usan el prefijo del curso: corra el simulador desde `InvernaderoIoT-Nube` y use la copia de Wokwi con `-nube` |
+| Las 3 zonas en "Sin datos" en Azure | Falta la variable `Demo__Activo=true` (Paso 8), o el broker no responde: mire en el registro las líneas `Demo:` |
+| Una zona extra en "Sin datos" o "Desconectada" | El modo demo solo simula las 3 zonas iniciales: desactívela en **Zonas y perfiles** |
 | La primera carga tarda | Normal tras publicar o reiniciar (~30–45 s) |
 | Tras republicar hay que iniciar sesión otra vez | Normal: la app se reinicia. Los datos siguen en `/home/data` |
 
