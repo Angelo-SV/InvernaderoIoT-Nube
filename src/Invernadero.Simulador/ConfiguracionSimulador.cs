@@ -50,7 +50,7 @@ public class ConfiguracionMqtt
 {
     public string Host { get; set; } = "broker.hivemq.com";
     public int Puerto { get; set; } = 1883;
-    public string PrefijoTopics { get; set; } = "fidelitas-sc935-invernadero-nube";
+    public string PrefijoTopics { get; set; } = "invernadero-iot-local";
 }
 
 public class ConfiguracionDispositivo
