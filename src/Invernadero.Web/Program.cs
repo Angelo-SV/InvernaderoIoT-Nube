@@ -58,6 +58,15 @@ builder.Services.AddHostedService<IngestaMqttService>();
 builder.Services.AddSingleton<ProcesadorMensajesService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ProcesadorMensajesService>());
 builder.Services.AddHostedService<SupervisorService>();
+builder.Services.AddHostedService<RetencionLecturasService>();
+
+// Modo demo: la propia web simula los dispositivos (solo si Demo:Activo = true, CLAUDE.md §11).
+var seccionDemo = builder.Configuration.GetSection(OpcionesDemo.Seccion);
+builder.Services.Configure<OpcionesDemo>(seccionDemo);
+if (seccionDemo.GetValue<bool>(nameof(OpcionesDemo.Activo)))
+{
+    builder.Services.AddHostedService<SimuladorDemoService>();
+}
 
 // ----- Seguridad (RNF-09 a RNF-13, ESPECIFICACION_TECNICA.md §6) -----
 

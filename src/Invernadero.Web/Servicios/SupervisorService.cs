@@ -11,7 +11,8 @@ namespace Invernadero.Web.Servicios;
 /// - zonas que dejaron de enviar lecturas, con su alerta (RF-18, RF-37, RN-19, HU-16.1);
 /// - comandos que el dispositivo no confirmó a tiempo, con su alerta (RF-30, RF-38);
 /// - riegos que cumplieron su duración (RN-07, RN-14, RF-31);
-/// - riegos programados que llegan a su hora, una vez por minuto (HU-22, nota N7).
+/// - riegos programados que llegan a su hora, una vez por minuto (HU-22, nota N7);
+/// - zonas que llevan demasiado tiempo en Manual, solo si está configurado (versión publicada, CLAUDE.md §11).
 /// </summary>
 public class SupervisorService(
     EstadoZonasCache cache,
@@ -24,6 +25,9 @@ public class SupervisorService(
 {
     // Último minuto (hora local) en que se revisaron los riegos programados: se revisan una vez por minuto.
     private DateTime? _ultimoMinutoRiegosProgramados;
+
+    // Desde cuándo se ve cada zona en Manual. Solo en memoria: si la web se reinicia, la cuenta empieza de nuevo.
+    private readonly Dictionary<int, DateTime> _enManualDesdeUtc = [];
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -56,6 +60,38 @@ public class SupervisorService(
         await RevisarComandosVencidosAsync(ahoraUtc, ct);
         await RevisarFinDeRiegoAsync(ahoraUtc, ct);
         await RevisarRiegosProgramadosAsync(ahoraUtc, ct);
+        await RevisarModoManualAsync(ahoraUtc, ct);
+    }
+
+    /// <summary>Devuelve a Automático las zonas que cumplieron MinutosMaximoModoManual en Manual (0 = sin límite).</summary>
+    private async Task RevisarModoManualAsync(DateTime ahoraUtc, CancellationToken ct)
+    {
+        var minutos = opcionesReglas.Value.MinutosMaximoModoManual;
+        if (minutos <= 0)
+        {
+            return;
+        }
+
+        foreach (var zona in cache.ObtenerInstantaneas())
+        {
+            if (zona.Modo != ModoZona.Manual)
+            {
+                _enManualDesdeUtc.Remove(zona.ZonaId);
+                continue;
+            }
+
+            _enManualDesdeUtc.TryAdd(zona.ZonaId, ahoraUtc);
+            if (ahoraUtc - _enManualDesdeUtc[zona.ZonaId] < TimeSpan.FromMinutes(minutos))
+            {
+                continue;
+            }
+
+            using var scope = scopeFactory.CreateScope();
+            var comandos = scope.ServiceProvider.GetRequiredService<ServicioComandos>();
+            await comandos.CambiarModoAsync(zona.ZonaId, ModoZona.Automatico, usuarioId: null,
+                motivo: $"cumplió {minutos} min en Manual", ct: ct);
+            _enManualDesdeUtc.Remove(zona.ZonaId);
+        }
     }
 
     /// <summary>

@@ -1,11 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <ProjectReference Include="..\Invernadero.Compartido\Invernadero.Compartido.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="MQTTnet" Version="5.2.0.1603" />
+    <ProjectReference Include="..\Invernadero.Simulacion\Invernadero.Simulacion.csproj" />
   </ItemGroup>
 
   <ItemGroup>

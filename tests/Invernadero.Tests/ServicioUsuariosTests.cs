@@ -1,8 +1,10 @@
+using Invernadero.Web.Configuracion;
 using Invernadero.Web.Datos;
 using Invernadero.Web.Dominio;
 using Invernadero.Web.Servicios;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Invernadero.Tests;
@@ -19,7 +21,7 @@ public class ServicioUsuariosTests : IAsyncLifetime
     {
         _db = _bd.CrearContexto();
         await DatosIniciales.SembrarAsync(_db, _reloj);
-        _servicio = new ServicioUsuarios(_db, new PasswordHasher<Usuario>(), new ServicioEventos(_db, _reloj, new EstadoZonasCache(), new NotificadorFalso()), _reloj);
+        _servicio = new ServicioUsuarios(_db, new PasswordHasher<Usuario>(), new ServicioEventos(_db, _reloj, new EstadoZonasCache(), new NotificadorFalso()), _reloj, Options.Create(new OpcionesInvernadero()));
     }
 
     public async Task DisposeAsync()

@@ -1,6 +1,6 @@
 using Invernadero.Compartido.Mqtt;
 
-namespace Invernadero.Simulador;
+namespace Invernadero.Simulacion;
 
 /// <summary>
 /// Un dispositivo simulado (una zona). Calcula sus lecturas en cada tick según

@@ -34,7 +34,11 @@ public class FabricaWebPruebas : WebApplicationFactory<Program>
         base.Dispose(disposing);
 
         // SQLite mantiene conexiones en un pool; se liberan antes de borrar los archivos.
-        SqliteConnection.ClearAllPools();
+        // Solo las de esta BD: otras clases de prueba corren en paralelo con las suyas.
+        using (var conexion = new SqliteConnection($"Data Source={_rutaBd}"))
+        {
+            SqliteConnection.ClearPool(conexion);
+        }
         foreach (var archivo in new[] { _rutaBd, _rutaBd + "-wal", _rutaBd + "-shm" })
         {
             if (File.Exists(archivo))

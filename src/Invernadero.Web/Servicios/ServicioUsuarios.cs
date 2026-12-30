@@ -1,8 +1,10 @@
 using System.ComponentModel.DataAnnotations;
+using Invernadero.Web.Configuracion;
 using Invernadero.Web.Datos;
 using Invernadero.Web.Dominio;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Invernadero.Web.Servicios;
 
@@ -21,7 +23,8 @@ public class ServicioUsuarios(
     InvernaderoDbContext db,
     IPasswordHasher<Usuario> hasher,
     ServicioEventos eventos,
-    TimeProvider reloj)
+    TimeProvider reloj,
+    IOptions<OpcionesInvernadero> opciones)
 {
     public const int LongitudMinimaContrasena = 8;
     public const string ErrorUltimoAdministrador = "No se puede: es el último Administrador activo (RN-22).";
@@ -155,6 +158,14 @@ public class ServicioUsuarios(
         if (usuario is null)
         {
             return ResultadoOperacion.Falla("El usuario no existe o está inactivo.");
+        }
+
+        // La cuenta demo es pública (versión publicada, CLAUDE.md §11): si alguien cambiara su contraseña,
+        // los demás visitantes quedarían fuera. El Administrador sí puede restablecerla.
+        var correoDemo = opciones.Value.UsuarioDemo?.Correo;
+        if (!string.IsNullOrWhiteSpace(correoDemo) && usuario.Correo == NormalizarCorreo(correoDemo))
+        {
+            return ResultadoOperacion.Falla("La contraseña de la cuenta demo no se puede cambiar.");
         }
 
         if (hasher.VerifyHashedPassword(usuario, usuario.HashContrasena, actual) == PasswordVerificationResult.Failed)
