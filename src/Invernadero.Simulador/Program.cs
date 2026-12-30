@@ -2,16 +2,14 @@
 // Publica lecturas cada IntervaloSegundos, responde a los comandos con su estado
 // y permite forzar escenarios de prueba con el teclado.
 using System.Text;
+using Invernadero.Simulacion;
 using Invernadero.Simulador;
 
 Console.OutputEncoding = Encoding.UTF8;
 
 var config = ConfiguracionSimulador.Cargar(Path.Combine(AppContext.BaseDirectory, "appsettings.json"));
-var zonaHoraria = config.ObtenerZonaHoraria();
-
-var dispositivos = config.Dispositivos.ToDictionary(
-    d => d.DispositivoId,
-    d => new DispositivoSimulado(d, Random.Shared));
+var motor = new MotorSimulacion(config, TimeProvider.System, Consola.Info, Consola.Advertencia);
+var dispositivos = motor.Dispositivos;
 
 if (dispositivos.Count == 0)
 {
@@ -30,9 +28,6 @@ Consola.Info("Simulador del invernadero");
 Consola.Info($"Dispositivos: {string.Join(", ", dispositivos.Keys)} · Broker: {config.Mqtt.Host}:{config.Mqtt.Puerto} · Prefijo: {config.Mqtt.PrefijoTopics}");
 Consola.Info("Teclas: [2]/[3] seleccionar · [C] calor extremo · [S] sequía · [D] desconectar/reconectar · " +
              "[F] fallo de confirmación · [N] normal · [Q] salir");
-
-var conexion = new ConexionMqttSimulador(config, dispositivos);
-var tareaConexion = conexion.MantenerConexionAsync(cancelacion.Token);
 
 // ----- Teclado (en un hilo aparte, sin bloquear el ciclo principal) -----
 var seleccionado = dispositivos.Values.First();
@@ -94,56 +89,22 @@ var tareaTeclado = Task.Run(async () =>
     }
 });
 
-// ----- Ciclo principal: una lectura por dispositivo en cada tick -----
-using var temporizador = new PeriodicTimer(TimeSpan.FromSeconds(config.IntervaloSegundos));
-var ultimoEstadoPeriodicoUtc = DateTime.UtcNow;
-
-try
-{
-    do
-    {
-        var ahoraUtc = DateTime.UtcNow;
-        var horaLocal = TimeZoneInfo.ConvertTimeFromUtc(ahoraUtc, zonaHoraria);
-        var horaDecimal = horaLocal.TimeOfDay.TotalHours;
-
-        foreach (var dispositivo in dispositivos.Values)
-        {
-            var lectura = dispositivo.Medir(ahoraUtc, horaDecimal);
-            var estado = dispositivo.Estado(null);
-            var publicado = !dispositivo.Desconectado && conexion.Conectado;
-
-            if (publicado)
-            {
-                await conexion.PublicarLecturaAsync(dispositivo, lectura, cancelacion.Token);
-            }
-
-            Consola.Linea(
-                $"[{horaLocal:HH:mm:ss}] {dispositivo.Id,-10} " +
-                $"T={lectura.Temperatura,5:0.0} HA={lectura.HumedadAire,5:0.0} HS={lectura.HumedadSuelo,5:0.0} L={lectura.Luz,6:0} | " +
-                $"Riego:{OnOff(estado.Riego)} Vent:{OnOff(estado.Ventilacion)} Luz:{OnOff(estado.Iluminacion)} | " +
-                $"{dispositivo.DescribirEscenario()}{(publicado ? "" : " (no publicado)")}");
-        }
-
-        // Estado periódico cada 30 s, aunque no haya comandos.
-        if ((ahoraUtc - ultimoEstadoPeriodicoUtc).TotalSeconds >= config.SegundosEstadoPeriodico)
-        {
-            ultimoEstadoPeriodicoUtc = ahoraUtc;
-            foreach (var dispositivo in dispositivos.Values)
-            {
-                await conexion.PublicarEstadoAsync(dispositivo, null, cancelacion.Token);
-            }
-        }
-    }
-    while (await temporizador.WaitForNextTickAsync(cancelacion.Token));
-}
-catch (OperationCanceledException)
-{
-    // Se presionó Q o Ctrl+C.
-}
+// ----- Ciclo principal: una lectura por dispositivo en cada tick (ver MotorSimulacion) -----
+await motor.EjecutarAsync(MostrarCiclo, cancelacion.Token);
 
 cancelacion.Cancel();
-await tareaConexion;
 await tareaTeclado;
 Consola.Info("Simulador detenido.");
+
+static void MostrarCiclo(ResultadoCiclo ciclo)
+{
+    var (dispositivo, lectura, horaLocal, publicado) = ciclo;
+    var estado = dispositivo.Estado(null);
+    Consola.Linea(
+        $"[{horaLocal:HH:mm:ss}] {dispositivo.Id,-10} " +
+        $"T={lectura.Temperatura,5:0.0} HA={lectura.HumedadAire,5:0.0} HS={lectura.HumedadSuelo,5:0.0} L={lectura.Luz,6:0} | " +
+        $"Riego:{OnOff(estado.Riego)} Vent:{OnOff(estado.Ventilacion)} Luz:{OnOff(estado.Iluminacion)} | " +
+        $"{dispositivo.DescribirEscenario()}{(publicado ? "" : " (no publicado)")}");
+}
 
 static string OnOff(bool encendido) => encendido ? "on " : "off";

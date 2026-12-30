@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Invernadero.Simulador;
+namespace Invernadero.Simulacion;
 
 /// <summary>
 /// Configuración del simulador, leída de su appsettings.json (ESPECIFICACION_TECNICA.md §8).

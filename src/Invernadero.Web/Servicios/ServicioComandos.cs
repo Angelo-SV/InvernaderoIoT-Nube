@@ -95,7 +95,9 @@ public class ServicioComandos(
     /// Se guarda en la BD para que se conserve al reiniciar (HU-11.3). Las reglas se evalúan
     /// con la siguiente lectura (RN-12).
     /// </summary>
-    public async Task<ResultadoOperacion> CambiarModoAsync(int zonaId, ModoZona modo, int? usuarioId, CancellationToken ct = default)
+    /// <param name="motivo">Explicación para la bitácora cuando el cambio lo hace el Sistema.</param>
+    public async Task<ResultadoOperacion> CambiarModoAsync(
+        int zonaId, ModoZona modo, int? usuarioId, string? motivo = null, CancellationToken ct = default)
     {
         var zona = await db.Zonas.SingleOrDefaultAsync(z => z.Id == zonaId && z.Activa, ct);
         if (zona is null)
@@ -114,7 +116,7 @@ public class ServicioComandos(
 
         var usuario = await NombreUsuarioAsync(usuarioId, ct);
         await eventos.RegistrarAsync(TipoEvento.CambioModo,
-            $"{usuario} cambió {zona.Nombre} a modo {TextosInterfaz.Modo(modo)}.", zonaId: zonaId, usuarioId: usuarioId, ct: ct);
+            $"{usuario} cambió {zona.Nombre} a modo {TextosInterfaz.Modo(modo)}{(motivo is null ? "" : $": {motivo}")}.", zonaId: zonaId, usuarioId: usuarioId, ct: ct);
 
         var conexion = cache.ObtenerInstantanea(zonaId)?.Conexion ?? EstadoConexion.SinDatos;
         await notificador.EstadoZonaAsync(zonaId, conexion, modo, ct);

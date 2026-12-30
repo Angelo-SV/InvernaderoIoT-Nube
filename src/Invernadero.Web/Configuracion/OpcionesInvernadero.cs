@@ -22,6 +22,9 @@ public class OpcionesInvernadero
     /// </summary>
     public bool UsarWal { get; set; } = true;
 
+    /// <summary>Días que se conservan las lecturas; las más viejas se borran cada hora. 0 = conservarlas todas.</summary>
+    public int DiasRetencionLecturas { get; set; }
+
     /// <summary>
     /// Solo Production (CLAUDE.md §11): contraseña inicial del Administrador. Viene de la variable de
     /// entorno Invernadero__ContrasenaAdminInicial y nunca se escribe en el repo. Se usa solo la primera

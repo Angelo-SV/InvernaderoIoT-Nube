@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Invernadero.Compartido\Invernadero.Compartido.csproj" />
+    <ProjectReference Include="..\Invernadero.Simulacion\Invernadero.Simulacion.csproj" />
   </ItemGroup>
 
   <ItemGroup>

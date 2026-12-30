@@ -49,7 +49,6 @@ public sealed class DatosRendimiento : IAsyncLifetime
 
     public Task DisposeAsync()
     {
-        SqliteConnection.ClearAllPools();
         File.Delete(_archivo);
         return Task.CompletedTask;
     }

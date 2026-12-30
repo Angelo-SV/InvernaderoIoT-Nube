@@ -40,4 +40,10 @@ public class OpcionesReglas
     /// Pasado ese tiempo se omite y no se recupera ese día (decisión del usuario, Fase 6).
     /// </summary>
     public int MinutosVentanaRiegoProgramado { get; set; } = 5;
+
+    /// <summary>
+    /// Minutos que una zona puede estar en Manual antes de volver sola a Automático. 0 = sin límite.
+    /// Se usa en la versión publicada, para que un visitante no deje una zona detenida (CLAUDE.md §11).
+    /// </summary>
+    public int MinutosMaximoModoManual { get; set; }
 }
